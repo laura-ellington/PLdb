@@ -20,18 +20,19 @@ def greet():
     return 'Hello production'
 
 
-@gem_router.get('/gems', tags=['Gems'])
+@gem_router.get('/gems', tags=['Gems'], response_model=Dict[str, List[GemResponse]])
 def gems(lte: Optional[int] = None, gte: Optional[int] = None,
          type: List[Optional[GemTypes]] = Query(None)):
-    gems = select(Gem, GemProperties).join(GemProperties)
+    statement = select(Gem, GemProperties).join(GemProperties)
     if lte:
-        gems = gems.where(Gem.price <= lte)
+        statement = statement.where(Gem.price <= lte)
     if gte:
-        gems = gems.where(Gem.price >= gte)
+        statement = statement.where(Gem.price >= gte)
     if type:
-        gems = gems.where(Gem.gem_type.in_(type)).order_by(Gem.gem_type).order_by(-Gem.price).order_by(None)
-    gems = session.exec(gems).all()
-    return {'gems': gems}
+        statement = statement.where(Gem.gem_type.in_(type)).order_by(Gem.gem_type).order_by(-Gem.price)
+    results = session.exec(statement).all()
+    formatted_gems = [{"gem": gem, "props": props} for gem, props in results]
+    return {"gems": formatted_gems}
 
 
 @gem_router.get('/gem/{id}', response_model=Gem, tags=['Gems'])

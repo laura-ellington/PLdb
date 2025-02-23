@@ -1,7 +1,7 @@
 import random
 from sqlmodel import Session, select
 from db.db import engine
-from models.gem_models import Gem, GemProperties, GemTypes, GemColor
+from models.gem_models import Gem, GemProperties, GemTypes, GemColor, GemClarity
 
 color_multiplier = {
     'D': 1.8,
@@ -39,7 +39,7 @@ def calculate_gem_price(gem, gem_pr):
 def create_gem_props():
     size = random.randint(3, 70)/10
     color = random.choice(GemColor.list())
-    clarity = random.randint(1, 4)
+    clarity = GemClarity(random.randint(1, 4))  # Convert to proper enum value
 
     gemp_p = GemProperties(size=size, clarity=clarity,
                            color=color)
@@ -68,4 +68,4 @@ def create_gems_db():
         session.commit()
 
 
-#create_gems_db()
+# create_gems_db()

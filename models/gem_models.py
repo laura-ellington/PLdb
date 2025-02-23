@@ -1,6 +1,7 @@
 from typing import Optional
 from sqlmodel import SQLModel, Field, Relationship
 from enum import Enum as Enum_, IntEnum
+from sqlalchemy import Column, Integer
 
 from models.user_models import User
 
@@ -36,7 +37,7 @@ class GemColor(str, Enum):
 class GemProperties(SQLModel, table=True):
     id: Optional[int] = Field(primary_key=True)
     size: float = 1
-    clarity: Optional[GemClarity] = None
+    clarity: Optional[GemClarity] = Field(sa_column=Column(Integer))  # explicitly define as Integer
     color: Optional[GemColor] = None
     gem: Optional['Gem'] = Relationship(back_populates='gem_properties')
 
@@ -60,3 +61,8 @@ class GemPatch(SQLModel):
 
     gem_properties_id: Optional[int] = Field(default=None, foreign_key='gemproperties.id')
     gem_properties: Optional[GemProperties] = Relationship(back_populates='gem')
+
+
+class GemResponse(SQLModel):
+    gem: Gem
+    props: GemProperties
