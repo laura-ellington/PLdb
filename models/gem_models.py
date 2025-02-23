@@ -2,6 +2,7 @@ from typing import Optional
 from sqlmodel import SQLModel, Field, Relationship
 from enum import Enum as Enum_, IntEnum
 from sqlalchemy import Column, Integer
+from pydantic import field_validator, field_serializer  # Add field_serializer import
 
 from models.user_models import User
 
@@ -40,6 +41,21 @@ class GemProperties(SQLModel, table=True):
     clarity: Optional[GemClarity] = Field(sa_column=Column(Integer))  # explicitly define as Integer
     color: Optional[GemColor] = None
     gem: Optional['Gem'] = Relationship(back_populates='gem_properties')
+
+    @field_validator('clarity', mode='before')
+    @classmethod  # required for field_validator
+    def validate_clarity(cls, value):
+        if isinstance(value, int):
+            return GemClarity(value)
+        return value
+
+    @field_serializer('clarity')
+    def serialize_clarity(self, value):
+        if value is None:
+            return None
+        if isinstance(value, int):
+            return GemClarity(value)
+        return value
 
 
 class Gem(SQLModel, table=True):
