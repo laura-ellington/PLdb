@@ -72,18 +72,21 @@ def create_gems_db():
 #     type = PorousComponentType(porous_component_type_name='MOF')
 #     return type
 
-# def create_pc(type):
-#     pc = PorousComponent(porous_component_type=type)
-#     return pc
+def create_pc():
+    pc = PorousComponent(porous_component_name="CC3")
+    return pc
 
-def create_pl():
+def create_pl(pc):
     porous = True
-    pl = CandidatePorousLiquid(porous=porous)
+    pl = CandidatePorousLiquid(porous=porous, porous_component_id=pc.porous_component_id)
     return pl
 
 def create_pl_db():
     with Session(engine) as session:
-        pl = create_pl()
+        pc = create_pc()
+        session.add(pc)
+        session.commit()
+        pl = create_pl(pc)
         session.add(pl)
         session.commit()
 

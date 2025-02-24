@@ -9,7 +9,6 @@ from fastapi.encoders import jsonable_encoder
 import repos.gem_repository
 from endpoints.user_endpoints import auth_handler
 from populate import calculate_gem_price
-from models.gem_models import *
 from models.pl_models import *
 from db.db import session
 

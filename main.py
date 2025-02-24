@@ -18,11 +18,11 @@ app.include_router(pl_router)
 
 def create_db_and_tables():
     # Drop all tables
-    SQLModel.metadata.drop_all(engine)
+    # SQLModel.metadata.drop_all(engine)
     # Create all tables
     SQLModel.metadata.create_all(engine)
 
 
 if __name__ == '__main__':
-    create_db_and_tables()
+    # create_db_and_tables()
     uvicorn.run('main:app', host="localhost", port=8000, reload=True)
