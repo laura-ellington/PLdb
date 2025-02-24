@@ -18,7 +18,9 @@ class CandidatePorousLiquid(SQLModel, table=True):
     porous: Optional[bool] = None
     porous_liquid_type_id: Optional[int] = Field(foreign_key="porousliquidtype.porous_liquid_type_id")
     porous_liquid_class_id: Optional[int] = Field(foreign_key="porousliquidclass.porous_liquid_class_id")
-    porous_component_id: int = Field(foreign_key="porouscomponent.porous_component_id")
+    porous_component_id: Optional[int] = Field(foreign_key="porouscomponent.porous_component_id")
+
+# MAKE PC_ID ABOVE NOT OPTIONAL ONCE INITIAL TESTING DONE
 
 # Lookup table for porous liquid types
 class PorousLiquidType(SQLModel, table=True):

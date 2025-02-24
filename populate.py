@@ -2,6 +2,7 @@ import random
 from sqlmodel import Session, select
 from db.db import engine
 from models.gem_models import Gem, GemProperties, GemTypes, GemColor, GemClarity
+from models.pl_models import Density, CandidatePorousLiquid, PorousLiquidType, PorousLiquidClass, PorousComponentType, Solvent, PorousLiquidSolvent, PorousComponent, MOFProperties, PoreSize, ParticleSize, Reference, Author, AuthorReference, Synthesis, Reactant, Catalyst, Gas, GasUptake, GasUptakeComparison, Solubility, StabilityType, Stability, ThermalProperty, ThermalPropertyType, Viscosity, GasRetention, GasRetentionMeasurementType # this import explicitly states the desired tables as later I will start adding response only classes to pl_models that don't need to be imported here
 
 color_multiplier = {
     'D': 1.8,
@@ -67,5 +68,26 @@ def create_gems_db():
         session.add_all(gems)
         session.commit()
 
+# def create_pc_type():
+#     type = PorousComponentType(porous_component_type_name='MOF')
+#     return type
 
-# create_gems_db()
+# def create_pc(type):
+#     pc = PorousComponent(porous_component_type=type)
+#     return pc
+
+def create_pl():
+    porous = True
+    pl = CandidatePorousLiquid(porous=porous)
+    return pl
+
+def create_pl_db():
+    with Session(engine) as session:
+        pl = create_pl()
+        session.add(pl)
+        session.commit()
+
+
+if __name__ == '__main__':
+    # create_gems_db()
+    create_pl_db()
