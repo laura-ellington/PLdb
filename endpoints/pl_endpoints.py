@@ -15,9 +15,9 @@ from db.db import session
 pl_router = APIRouter()
 
 
-@pl_router.get('/pls', tags=['pl'], response_model=Dict[str, List[CandidatePorousLiquid]])
+@pl_router.get('/pls', tags=['pl'], response_model=Dict[str, List[PLResponse]])
 def pls():
-    statement = select(CandidatePorousLiquid)
+    statement = select(CandidatePorousLiquid, PorousComponent).join(PorousComponent)
     results = session.exec(statement).all()
-    formatted_pls = [{"pl": pl} for pl in results]
+    formatted_pls = [{"pl": pl, "pc": pc} for pl, pc in results]
     return {"pls": formatted_pls}

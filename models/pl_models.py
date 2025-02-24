@@ -253,3 +253,7 @@ class GasRetention(SQLModel, table=True):
 class GasRetentionMeasurementType(SQLModel, table=True):
     gas_retention_measurement_type_id: Optional[int] = Field(primary_key=True)
     measurement_type: str
+
+class PLResponse(SQLModel):
+    pl: CandidatePorousLiquid
+    pc: PorousComponent
