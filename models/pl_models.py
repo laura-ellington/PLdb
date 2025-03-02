@@ -1,41 +1,28 @@
 from sqlmodel import Field, SQLModel, create_engine
 
 from typing import Optional
-
-class Density(SQLModel, table=True):
-    Density_id: Optional[int] = Field(primary_key=True)
-    pl_id: int = Field(foreign_key="candidateporousliquid.pl_id")
-    reference_id: int = Field(foreign_key="reference.reference_id")
-    density_value: Optional[float] = None
-    density_unit: Optional[str] = None
-    experimental: Optional[bool] = None
-    pressure: Optional[float] = None
-    temperature: Optional[float] = None
-
-# Porous liquid table
+# Main table for candidate porous liquids
 class CandidatePorousLiquid(SQLModel, table=True):
     pl_id: Optional[int] = Field(primary_key=True)
     porous: Optional[bool] = None
     porous_liquid_type_id: Optional[int] = Field(foreign_key="porousliquidtype.porous_liquid_type_id")
     porous_liquid_class_id: Optional[int] = Field(foreign_key="porousliquidclass.porous_liquid_class_id")
     porous_component_id: Optional[int] = Field(foreign_key="porouscomponent.porous_component_id")
-
-# MAKE PC_ID ABOVE NOT OPTIONAL ONCE INITIAL TESTING DONE
+    solvent_id: Optional[int] = Field(foreign_key="solvent.solvent_id")
 
 # Lookup table for porous liquid types
 class PorousLiquidType(SQLModel, table=True):
     porous_liquid_type_id: int = Field(primary_key=True)
-    porous_liquid_type_name: int
+    porous_liquid_type_name: int # Type I - Type IV
 
 class PorousLiquidClass(SQLModel, table=True):
     porous_liquid_class_id: int = Field(primary_key=True)
-    porous_liquid_class_name: str
+    porous_liquid_class_name: str # neat, solution, dispersion
 
 class PorousComponentType(SQLModel, table=True):
     porous_component_type_id: int = Field(primary_key=True)
-    porous_component_type_name: str
+    porous_component_type_name: str # POC, MOC, cage, MOF, other, cyclodextrin, ...
 
-# Solvent table
 class Solvent(SQLModel, table=True):
     solvent_id: int = Field(primary_key=True)
     formula: Optional[str] = None
@@ -49,29 +36,19 @@ class Solvent(SQLModel, table=True):
     density_value: Optional[float] = None
     density_unit: Optional[str] = None
 
-# Porous liquid solvent junction table
-class PorousLiquidSolvent(SQLModel, table=True):
-    porous_liquid_solvent_id: int = Field(primary_key=True)
-    pl_id: int = Field(foreign_key="candidateporousliquid.pl_id")
-    solvent_id: int = Field(foreign_key="solvent.solvent_id")
-
-# Porous component table
 class PorousComponent(SQLModel, table=True):
     porous_component_id: int = Field(primary_key=True)
     porous_component_name: Optional[str] = None
     porous_component_type: Optional[int] = Field(foreign_key="porouscomponenttype.porous_component_type_name")
     topology: Optional[str] = None
     morphology: Optional[str] = None
-    MOF_properties_id: Optional[int] = Field(foreign_key="mofproperties.MOF_properties_id")
 
-#  MOF properties table
 class MOFProperties(SQLModel, table=True):
     MOF_properties_id: Optional[int] = Field(primary_key=True)
     porous_component_id: int = Field(foreign_key="porouscomponent.porous_component_id", unique=True)
     MOFid: Optional[str] = None
     MOFkey: Optional[str] = None
 
-# Pore size table
 class PoreSize(SQLModel, table=True):
     pore_size_id: Optional[int] = Field(primary_key=True)
     porous_component_id: int = Field(foreign_key="porouscomponent.porous_component_id")
@@ -81,17 +58,21 @@ class PoreSize(SQLModel, table=True):
     pore_volume_value: Optional[float] = None
     pore_volume_unit: Optional[str] = None
 
-# Particle size table
 class ParticleSize(SQLModel, table=True):
     particle_size_id: Optional[int] = Field(primary_key=True)
     porous_component_id: int = Field(foreign_key="porouscomponent.porous_component_id")
     reference_id: int = Field(foreign_key="reference.reference_id")
     particle_diameter_value: Optional[float] = None
     particle_diameter_unit: Optional[str] = None
-    method: Optional[str] = None # e.g. SEM, DLS, Optical Microscopy
+    analytical_method_id: Optional[int] = Field(foreign_key="analyticalmethod.analytical_method_id")
 
-# Other tables follow the same structure...
-# Example for reference, synthesis, etc.
+class WindowDiameter(SQLModel, table=True):
+    window_diameter_id: Optional[int] = Field(primary_key=True)
+    porous_component_id: int = Field(foreign_key="porouscomponent.porous_component_id")
+    reference_id: int = Field(foreign_key="reference.reference_id")
+    window_diameter_value: Optional[float] = None
+    window_diameter_unit: Optional[str] = None
+
 class Reference(SQLModel, table=True):
     reference_id: Optional[int] = Field(primary_key=True)
     DOI: Optional[str] = None
@@ -115,12 +96,22 @@ class AuthorReference(SQLModel, table=True):
     reference_id: int = Field(foreign_key="reference.reference_id")
     author_position: Optional[int] = None
 
+class CandidatePorousLiquidReference(SQLModel, table=True):
+    pl_reference_id: Optional[int] = Field(primary_key=True)
+    pl_id: int = Field(foreign_key="candidateporousliquid.pl_id")
+    reference_id: int = Field(foreign_key="reference.reference_id")
+
+class PorousComponentReference(SQLModel, table=True):
+    porous_component_reference_id: Optional[int] = Field(primary_key=True)
+    porous_component_id: int = Field(foreign_key="porouscomponent.porous_component_id")
+    reference_id: int = Field(foreign_key="reference.reference_id")
+
 class Synthesis(SQLModel, table=True):
     synthesis_id: Optional[int] = Field(primary_key=True)
     pl_id: Optional[int] = Field(foreign_key="candidateporousliquid.pl_id")
     porous_component_id: Optional[int] = Field(foreign_key="porouscomponent.porous_component_id")
     duration: Optional[float] = None
-    method: Optional[str] = None
+    comment: Optional[str] = None
     temperature_value: Optional[float] = None
     temperature_unit: Optional[str] = None
     pressure_value: Optional[float] = None
@@ -147,11 +138,9 @@ class Gas(SQLModel, table=True):
     gas_name: Optional[str] = None
     SMILES: Optional[str] = None
 
-# Relationships (optional, if needed)
 class GasUptake(SQLModel, table=True):
     gas_uptake_id: Optional[int] = Field(primary_key=True)
     pl_id: Optional[int] = Field(foreign_key="candidateporousliquid.pl_id")
-    solvent_id: Optional[int] = Field(foreign_key="solvent.solvent_id")
     reference_id: int = Field(foreign_key="reference.reference_id")
     gas_id: int = Field(foreign_key="gas.gas_id")
     gas_uptake_value: Optional[float] = None
@@ -161,6 +150,8 @@ class GasUptake(SQLModel, table=True):
     pressure_unit: Optional[str] = None
     temperature_value: Optional[float] = None
     temperature_unit: Optional[str] = None
+    concentration_value: Optional[float] = None
+    concentration_unit: Optional[str] = None
 
 class GasUptakeComparison(SQLModel, table=True):
     gas_uptake_comparison_id: Optional[int] = Field(primary_key=True)
@@ -176,15 +167,15 @@ class Solubility(SQLModel, table=True):
     reference_id: int = Field(foreign_key="reference.reference_id")
     experimental: Optional[bool] = None
     solubility_value: Optional[float] = None
-    solubility_unit: Optional[float] = None
+    solubility_unit: Optional[str] = None
     temperature_value: Optional[float] = None
     temperature_unit: Optional[str] = None
     std_dev: Optional[float] = None
-    method: Optional[str] = None
+    comment: Optional[str] = None
 
 class StabilityType(SQLModel, table=True):
     stability_type_id: Optional[int] = Field(primary_key=True)
-    stability_type: str  # Examples: "Chemical Stability", "Dispersion Stability", "AggregationStability", "Gelation Stability". nb. NOT "Thermal Stability"
+    stability_type: str  # Examples: "chemical", "dispersion", "aggregation" - add "gelation". nb. NOT "Thermal Stability"
 
 class Stability(SQLModel, table=True):
     stability_id: Optional[int] = Field(primary_key=True)
@@ -192,8 +183,8 @@ class Stability(SQLModel, table=True):
     reference_id: int = Field(foreign_key="reference.reference_id")
     experimental: Optional[bool] = None
     stability_type_id: int = Field(foreign_key="stabilitytype.stability_type_id")
-    method: Optional[str] = None  # e.g. centrifugation
-    stable_time_value: Optional[float] = None  # Time in days, hours, etc. for which the candidate porous liquid was stable
+    comment: Optional[str] = None  # e.g. determined by centrifugation
+    stable_time_value: Optional[float] = None  # Time for which the candidate porous liquid was stable
     stable_time_unit: Optional[str] = None
     environment: Optional[str] = None  # environment in which stability was measured e.g. sealed vessel under air at room termperature and pressure
     breakdown_process: Optional[str] = None  # e.g. creaming, sedimentation, floculation, coalescence, Ostwald ripening
@@ -209,7 +200,8 @@ class ThermalProperty(SQLModel, table=True):
     thermal_property_type_id: int = Field(foreign_key="thermalpropertytype.thermal_property_type_id")
     lower_bound_value: Optional[float] = None
     upper_bound_value: Optional[float] = None
-    method: Optional[str] = None
+    temperature_unit: Optional[str] = None
+    comment: Optional[str] = None
     pressure_value: Optional[float] = None
     pressure_unit: Optional[str] = None
     concentration_value: Optional[float] = None
@@ -217,7 +209,7 @@ class ThermalProperty(SQLModel, table=True):
 
 class ThermalPropertyType(SQLModel, table=True):
     thermal_property_type_id: Optional[int] = Field(primary_key=True)
-    name: str  # Examples: "Melting Point", "Degradation Temperature"
+    name: str  # Examples: "melting_point", "decomposition", "glass_transition", "boiling_point"
 
 class Viscosity(SQLModel, table=True):
     viscosity_id: Optional[int] = Field(primary_key=True)
@@ -230,15 +222,31 @@ class Viscosity(SQLModel, table=True):
     temperature_unit: Optional[str] = None
     pressure_value: Optional[float] = None
     pressure_unit: Optional[str] = None
-    method: Optional[str] = None
+    comment: Optional[str] = None
     std_dev: Optional[float] = None
+    concentration_value: Optional[float] = None
+    concentration_unit: Optional[str] = None
+
+class Density(SQLModel, table=True):
+    Density_id: Optional[int] = Field(primary_key=True)
+    pl_id: int = Field(foreign_key="candidateporousliquid.pl_id")
+    reference_id: int = Field(foreign_key="reference.reference_id")
+    density_value: Optional[float] = None
+    density_unit: Optional[str] = None
+    experimental: Optional[bool] = None
+    pressure_value: Optional[float] = None
+    pressure_unit: Optional[str] = None
+    temperature_value: Optional[float] = None
+    temperature_unit: Optional[str] = None
+    concentration_value: Optional[float] = None
+    concentration_unit: Optional[str] = None
 
 class GasRetention(SQLModel, table=True):
     gas_retention_id: Optional[int] = Field(primary_key=True)
     pl_id: int = Field(foreign_key="candidateporousliquid.pl_id")
     reference_id: int = Field(foreign_key="reference.reference_id")
     gas_id: int = Field(foreign_key="gas.gas_id")
-    gas_retention_measurement_type_id: int = Field(foreign_key="gasretentionmeasurementtype.gas_retention_measurement_type_id")
+    analytical_method_id: Optional[int] = Field(foreign_key="analyticalmethod.analytical_method_id")
     experimental: Optional[bool] = None
     concentration_value: Optional[float] = None
     concentration_unit: Optional[str] = None
@@ -248,11 +256,11 @@ class GasRetention(SQLModel, table=True):
     temperature_unit: Optional[str] = None
     pressure_value: Optional[float] = None
     pressure_unit: Optional[str] = None
-    method: Optional[str] = None
+    comment: Optional[str] = None
 
-class GasRetentionMeasurementType(SQLModel, table=True):
-    gas_retention_measurement_type_id: Optional[int] = Field(primary_key=True)
-    measurement_type: str
+class AnalyticalMethod(SQLModel, table=True):
+    analytical_method_id: Optional[int] = Field(primary_key=True)
+    analytical_method_name: str
 
 class PLResponse(SQLModel):
     pl: CandidatePorousLiquid
