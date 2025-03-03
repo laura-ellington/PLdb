@@ -1,6 +1,13 @@
 from sqlmodel import Field, SQLModel, create_engine
+from typing import Optional, List
+from sqlmodel import SQLModel, Field, Relationship
+from enum import Enum
+class PLType (str, Enum):
+    TYPE_1 = "Type I"
+    TYPE_2 = "Type II"
+    TYPE_3 = "Type III"
+    TYPE_4 = "Type IV"
 
-from typing import Optional
 # Main table for candidate porous liquids
 class CandidatePorousLiquid(SQLModel, table=True):
     pl_id: Optional[int] = Field(primary_key=True)
