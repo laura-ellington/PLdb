@@ -6,7 +6,7 @@ from sqlmodel import select
 from starlette.responses import JSONResponse
 from starlette.status import HTTP_204_NO_CONTENT, HTTP_404_NOT_FOUND, HTTP_401_UNAUTHORIZED
 from fastapi.encoders import jsonable_encoder
-import repos.gem_repository
+# import repos.gem_repository
 from endpoints.user_endpoints import auth_handler
 from populate import calculate_gem_price
 from models.pl_models import *
