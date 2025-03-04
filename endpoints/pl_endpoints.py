@@ -7,7 +7,7 @@ from models.pl_models import (
     CandidatePorousLiquidReference, PorousLiquidClass, PorousLiquidType, 
     Viscosity, Density, Gas, GasRetention, Stability, StabilityType, 
     ThermalProperty, ThermalPropertyType, PLResponse, Author, AuthorReference,
-    MOFProperties, Solubility, WindowDiameter
+    MOFProperties, Solubility, WindowDiameter, PoreSize, ParticleSize, PorousComponentType
 )
 from db.db import session
 import pandas as pd
@@ -130,9 +130,7 @@ def export_pls_to_csv(
                 StabilityType,
                 ThermalProperty,
                 ThermalPropertyType,
-                MOFProperties,
-                Solubility,
-                WindowDiameter
+                MOFProperties
             )
             .select_from(CandidatePorousLiquid)
             .join(PorousComponent, 
@@ -163,13 +161,6 @@ def export_pls_to_csv(
                       ThermalProperty.thermal_property_type_id == ThermalPropertyType.thermal_property_type_id)
             .outerjoin(MOFProperties, 
                       MOFProperties.porous_component_id == PorousComponent.porous_component_id)
-            .outerjoin(Solubility,
-                      and_(
-                          Solubility.porous_component_id == PorousComponent.porous_component_id,
-                          Solubility.solvent_id == Solvent.solvent_id   # check this line
-                      ))
-            .outerjoin(WindowDiameter,
-                      WindowDiameter.porous_component_id == PorousComponent.porous_component_id)
         )
         
         # Apply filters
@@ -203,6 +194,7 @@ def export_pls_to_csv(
             
             # Porous Component info
             'pc_name': pc.porous_component_name,
+            'pc_type': pc.porous_component_type,
             'pc_topology': pc.topology,
             'pc_morphology': pc.morphology,
             
@@ -243,20 +235,7 @@ def export_pls_to_csv(
             'thermal_upper_bound': tp.upper_bound_value if tp else None,
             'thermal_unit': tp.temperature_unit if tp else None,
             
-            # Solubility properties
-            'solubility_value': sol.solubility_value if sol else None,
-            'solubility_unit': sol.solubility_unit if sol else None,
-            'solubility_temperature': sol.temperature_value if sol else None,
-            'solubility_temperature_unit': sol.temperature_unit if sol else None,
-            'solubility_experimental': sol.experimental if sol else None,
-            'solubility_std_dev': sol.std_dev if sol else None,
-            'solubility_comment': sol.comment if sol else None,
-            
-            # Window diameter properties
-            'window_diameter_value': wd.window_diameter_value if wd else None,
-            'window_diameter_unit': wd.window_diameter_unit if wd else None,
-            
-        } for pl, pc, s, plc, plt, v, d, gu, g, gr, s_stab, st, tp, tpt, mof, sol, wd in results]
+        } for pl, pc, s, plc, plt, v, d, gu, g, gr, s_stab, st, tp, tpt, mof in results]
         
         df = pd.DataFrame(data)
         output = StringIO()
@@ -362,6 +341,111 @@ def export_references_to_csv(
         print(f"Error exporting references: {e}")
         return Response(
             content=f"Error generating references CSV: {str(e)}",
+            media_type="text/plain",
+            status_code=500
+        )
+
+@pl_router.get('/pls/export/pc-data', tags=['pl'])
+def export_pc_data_to_csv(
+    pl_type: Optional[int] = None,
+    pl_class: Optional[int] = None,
+    porous: Optional[bool] = None,
+    pc_type: Optional[int] = None,
+    has_gas_uptake: Optional[bool] = None
+):
+    """Export porous component related data to CSV"""
+    try:
+        # First get the filtered PCs
+        base_query = (
+            select(PorousComponent.porous_component_id)
+            .join(CandidatePorousLiquid)
+            .join(PorousLiquidClass)
+        )
+        
+        # Apply the same filters
+        if pl_type is not None:
+            base_query = base_query.where(CandidatePorousLiquid.porous_liquid_type_id == pl_type)
+        if pl_class is not None:
+            base_query = base_query.where(CandidatePorousLiquid.porous_liquid_class_id == pl_class)
+        if porous is not None:
+            base_query = base_query.where(CandidatePorousLiquid.porous == porous)
+        if pc_type is not None:
+            base_query = base_query.where(PorousComponent.porous_component_type == pc_type)
+
+        filtered_pc_ids = session.exec(base_query).all()
+
+        # Get all PC-related data, now including PorousComponentType
+        query = (
+            select(
+                PorousComponent,
+                MOFProperties,
+                PoreSize,
+                ParticleSize,
+                WindowDiameter,
+                Solubility,
+                PorousComponentType
+            )
+            .select_from(PorousComponent)
+            .outerjoin(MOFProperties)
+            .outerjoin(PoreSize)
+            .outerjoin(ParticleSize)
+            .outerjoin(WindowDiameter)
+            .outerjoin(Solubility)
+            .outerjoin(PorousComponentType, 
+                      PorousComponent.porous_component_type == PorousComponentType.porous_component_type_id)
+            .where(PorousComponent.porous_component_id.in_(filtered_pc_ids))
+        )
+
+        results = session.exec(query).all()
+        
+        data = [{
+            # Basic PC info
+            'pc_id': pc.porous_component_id,
+            'pc_name': pc.porous_component_name,
+            'pc_type': pct.porous_component_type_name if pct else None,  # Added PC type name
+            'topology': pc.topology,
+            'morphology': pc.morphology,
+            
+            # MOF Properties
+            'mof_id': mof.MOFid if mof else None,
+            'mof_key': mof.MOFkey if mof else None,
+            
+            # Pore Size
+            'pore_diameter_value': ps.pore_diameter_value if ps else None,
+            'pore_diameter_unit': ps.pore_diameter_unit if ps else None,
+            'pore_volume_value': ps.pore_volume_value if ps else None,
+            'pore_volume_unit': ps.pore_volume_unit if ps else None,
+            
+            # Particle Size
+            'particle_diameter_value': pts.particle_diameter_value if pts else None,
+            'particle_diameter_unit': pts.particle_diameter_unit if pts else None,
+            
+            # Window Diameter
+            'window_diameter_value': wd.window_diameter_value if wd else None,
+            'window_diameter_unit': wd.window_diameter_unit if wd else None,
+            
+            # Solubility
+            'solubility_value': sol.solubility_value if sol else None,
+            'solubility_unit': sol.solubility_unit if sol else None,
+            'solubility_temperature': sol.temperature_value if sol else None,
+            'solubility_temperature_unit': sol.temperature_unit if sol else None,
+            'solubility_experimental': sol.experimental if sol else None,
+            'solubility_std_dev': sol.std_dev if sol else None,
+            
+        } for pc, mof, ps, pts, wd, sol, pct in results]
+        
+        df = pd.DataFrame(data)
+        output = StringIO()
+        df.to_csv(output, index=False, encoding='utf-8-sig')
+        
+        response = Response(content=output.getvalue(), media_type="text/csv")
+        response.headers["Content-Disposition"] = "attachment; filename=porous_components_data.csv"
+        return response
+        
+    except Exception as e:
+        print(f"Error exporting PC data: {e}")
+        return Response(
+            content=f"Error generating PC data CSV: {str(e)}",
             media_type="text/plain",
             status_code=500
         )
