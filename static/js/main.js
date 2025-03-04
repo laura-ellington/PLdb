@@ -16,7 +16,7 @@ async function fetchData(filters = {}) {
     }
 }
 
-async function downloadCSV() {
+async function downloadPLData() {
     // Get current filter values
     const filters = {
         pl_type: document.getElementById('pl-type').value,
@@ -40,7 +40,7 @@ async function downloadCSV() {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'porous_liquids.csv';
+    a.download = 'porous_liquids_data.csv';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -195,7 +195,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         updateChart(data);
     });
     
-    document.getElementById('download-csv').addEventListener('click', downloadCSV);
+    document.getElementById('download-pl-data').addEventListener('click', downloadPLData);
     document.getElementById('download-references').addEventListener('click', downloadReferences);
     document.getElementById('download-pc-data').addEventListener('click', downloadPCData);
 });
