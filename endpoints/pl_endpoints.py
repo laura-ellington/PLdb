@@ -103,39 +103,72 @@ def get_filtered_pls(
         return {"pls": []}
 
 @pl_router.get('/pls/export', tags=['pl'])
-def export_pls_to_csv():
-    """Export all porous liquids data to CSV"""
-    query = (
-        select(
-            CandidatePorousLiquid,
-            PorousComponent,
-            Solvent,
-            PorousLiquidClass
+def export_pls_to_csv(
+    pl_type: Optional[int] = None,
+    pl_class: Optional[int] = None,
+    porous: Optional[bool] = None,
+    pc_type: Optional[int] = None,
+    has_gas_uptake: Optional[bool] = None
+):
+    """Export filtered porous liquids data to CSV"""
+    try:
+        query = (
+            select(
+                CandidatePorousLiquid,
+                PorousComponent,
+                Solvent,
+                PorousLiquidClass
+            )
+            .join(PorousComponent)
+            .join(Solvent)
+            .join(PorousLiquidClass)
         )
-        .join(PorousComponent)
-        .join(Solvent)
-        .join(PorousLiquidClass)
-    )
-    results = session.exec(query).all()
-    
-    # Convert to pandas DataFrame
-    data = [{
-        'pl_id': pl.pl_id,
-        'porous_component': pc.porous_component_name,
-        'solvent': solvent.name,
-        'porous': pl.porous,
-        'class': pl_class.porous_liquid_class_name
-    } for pl, pc, solvent, pl_class in results]
-    
-    df = pd.DataFrame(data)
-    
-    # Create CSV string
-    output = StringIO()
-    df.to_csv(output, index=False)
-    
-    response = Response(content=output.getvalue(), media_type="text/csv")
-    response.headers["Content-Disposition"] = "attachment; filename=porous_liquids.csv"
-    return response
+        
+        # Apply filters
+        if pl_type is not None:
+            query = query.where(CandidatePorousLiquid.porous_liquid_type_id == pl_type)
+        if pl_class is not None:
+            query = query.where(CandidatePorousLiquid.porous_liquid_class_id == pl_class)
+        if porous is not None:
+            query = query.where(CandidatePorousLiquid.porous == porous)
+        if pc_type is not None:
+            query = query.where(PorousComponent.porous_component_type == pc_type)
+        if has_gas_uptake is not None:
+            gas_uptake_subquery = (
+                select(GasUptake.pl_id)
+                .where(GasUptake.gas_uptake_value.isnot(None))
+                .distinct()
+            )
+            if has_gas_uptake:
+                query = query.where(CandidatePorousLiquid.pl_id.in_(gas_uptake_subquery))
+            else:
+                query = query.where(CandidatePorousLiquid.pl_id.notin_(gas_uptake_subquery))
+
+        results = session.exec(query).all()
+        
+        data = [{
+            'pl_id': pl.pl_id,
+            'porous_component': pc.porous_component_name,
+            'solvent': solvent.name,
+            'porous': pl.porous,
+            'class': pl_class.porous_liquid_class_name
+        } for pl, pc, solvent, pl_class in results]
+        
+        df = pd.DataFrame(data)
+        output = StringIO()
+        df.to_csv(output, index=False)
+        
+        response = Response(content=output.getvalue(), media_type="text/csv")
+        response.headers["Content-Disposition"] = "attachment; filename=porous_liquids.csv"
+        return response
+        
+    except Exception as e:
+        print(f"Error exporting data: {e}")
+        return Response(
+            content="Error generating CSV",
+            media_type="text/plain",
+            status_code=500
+        )
 
 @pl_router.get('/pls/{pl_id}', tags=['pl'], response_model=PLResponse)
 def get_pl_by_id(pl_id: int):

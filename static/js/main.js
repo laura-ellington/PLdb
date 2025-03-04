@@ -17,7 +17,25 @@ async function fetchData(filters = {}) {
 }
 
 async function downloadCSV() {
-    const response = await fetch('/pls/export');
+    // Get current filter values
+    const filters = {
+        pl_type: document.getElementById('pl-type').value,
+        pl_class: document.getElementById('pl-class').value,
+        porous: document.getElementById('porous').value,
+        pc_type: document.getElementById('pc-type').value,
+        has_gas_uptake: document.getElementById('has-gas-uptake').value
+    };
+    
+    // Remove empty filters
+    Object.keys(filters).forEach(key => {
+        if (filters[key] === '') {
+            delete filters[key];
+        }
+    });
+
+    // Add filters to export URL
+    const queryParams = new URLSearchParams(filters);
+    const response = await fetch(`/pls/export?${queryParams}`);
     const blob = await response.blob();
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
