@@ -3,9 +3,10 @@ from fastapi import APIRouter, Query, Response, Request, Depends
 from fastapi.responses import HTMLResponse
 from sqlmodel import select, and_
 from models.pl_models import (
-    CandidatePorousLiquid, PorousComponent, PLResponse,
-    PorousLiquidType, Solvent, GasUptake, Reference, 
-    CandidatePorousLiquidReference, PorousLiquidClass
+    CandidatePorousLiquid, PorousComponent, Solvent, GasUptake, Reference, 
+    CandidatePorousLiquidReference, PorousLiquidClass, PorousLiquidType, 
+    Viscosity, Density, Gas, GasRetention, Stability, StabilityType, 
+    ThermalProperty, ThermalPropertyType, PLResponse
 )
 from db.db import session
 import pandas as pd
@@ -110,18 +111,38 @@ def export_pls_to_csv(
     pc_type: Optional[int] = None,
     has_gas_uptake: Optional[bool] = None
 ):
-    """Export filtered porous liquids data to CSV"""
+    """Export filtered porous liquids data to CSV with all related data"""
     try:
         query = (
             select(
                 CandidatePorousLiquid,
                 PorousComponent,
                 Solvent,
-                PorousLiquidClass
+                PorousLiquidClass,
+                PorousLiquidType,
+                Viscosity,
+                Density,
+                GasUptake,
+                Gas,
+                GasRetention,
+                Stability,
+                StabilityType,
+                ThermalProperty,
+                ThermalPropertyType
             )
             .join(PorousComponent)
             .join(Solvent)
             .join(PorousLiquidClass)
+            .join(PorousLiquidType)
+            .outerjoin(Viscosity)
+            .outerjoin(Density)
+            .outerjoin(GasUptake)
+            .outerjoin(Gas, GasUptake.gas_id == Gas.gas_id)
+            .outerjoin(GasRetention)
+            .outerjoin(Stability)
+            .outerjoin(StabilityType)
+            .outerjoin(ThermalProperty)
+            .outerjoin(ThermalPropertyType)
         )
         
         # Apply filters
@@ -147,25 +168,64 @@ def export_pls_to_csv(
         results = session.exec(query).all()
         
         data = [{
+            # Basic PL info
             'pl_id': pl.pl_id,
-            'porous_component': pc.porous_component_name,
-            'solvent': solvent.name,
             'porous': pl.porous,
-            'class': pl_class.porous_liquid_class_name
-        } for pl, pc, solvent, pl_class in results]
+            'pl_type': plt.porous_liquid_type_name,
+            'pl_class': plc.porous_liquid_class_name,
+            
+            # Porous Component info
+            'pc_name': pc.porous_component_name,
+            'pc_topology': pc.topology,
+            'pc_morphology': pc.morphology,
+            
+            # Solvent info
+            'solvent_name': s.name,
+            'solvent_formula': s.formula,
+            'solvent_smiles': s.SMILES,
+            
+            # Physical properties
+            'viscosity_value': v.viscosity_value if v else None,
+            'viscosity_unit': v.viscosity_unit if v else None,
+            'density_value': d.density_value if d else None,
+            'density_unit': d.density_unit if d else None,
+            
+            # Gas properties
+            'gas_name': g.gas_name if g else None,
+            'gas_uptake_value': gu.gas_uptake_value if gu else None,
+            'gas_uptake_unit': gu.gas_uptake_unit if gu else None,
+            'gas_uptake_temperature': gu.temperature_value if gu else None,
+            'gas_uptake_pressure': gu.pressure_value if gu else None,
+            
+            # Retention properties
+            'gas_retention_time': gr.gas_retention_time_value if gr else None,
+            'gas_retention_unit': gr.gas_retention_time_unit if gr else None,
+            
+            # Stability info
+            'stability_type': st.stability_type if st else None,
+            'stability_time': s_stab.stable_time_value if s_stab else None,
+            'stability_unit': s_stab.stable_time_unit if s_stab else None,
+            
+            # Thermal properties
+            'thermal_property_type': tpt.name if tpt else None,
+            'thermal_lower_bound': tp.lower_bound_value if tp else None,
+            'thermal_upper_bound': tp.upper_bound_value if tp else None,
+            'thermal_unit': tp.temperature_unit if tp else None
+            
+        } for pl, pc, s, plc, plt, v, d, gu, g, gr, s_stab, st, tp, tpt in results]
         
         df = pd.DataFrame(data)
         output = StringIO()
-        df.to_csv(output, index=False)
+        df.to_csv(output, index=False, encoding='utf-8-sig')
         
         response = Response(content=output.getvalue(), media_type="text/csv")
-        response.headers["Content-Disposition"] = "attachment; filename=porous_liquids.csv"
+        response.headers["Content-Disposition"] = "attachment; filename=porous_liquids_full.csv"
         return response
         
     except Exception as e:
         print(f"Error exporting data: {e}")
         return Response(
-            content="Error generating CSV",
+            content=f"Error generating CSV: {str(e)}",
             media_type="text/plain",
             status_code=500
         )
