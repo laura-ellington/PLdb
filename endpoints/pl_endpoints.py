@@ -374,65 +374,113 @@ def export_pc_data_to_csv(
 
         filtered_pc_ids = session.exec(base_query).all()
 
-        # Get all PC-related data, now including PorousComponentType
-        query = (
-            select(
-                PorousComponent,
-                MOFProperties,
-                PoreSize,
-                ParticleSize,
-                WindowDiameter,
-                Solubility,
-                PorousComponentType
-            )
+        # Split the queries to avoid multiplicative join effects
+        pc_query = (
+            select(PorousComponent, PorousComponentType, MOFProperties)
             .select_from(PorousComponent)
-            .outerjoin(MOFProperties)
-            .outerjoin(PoreSize)
-            .outerjoin(ParticleSize)
-            .outerjoin(WindowDiameter)
-            .outerjoin(Solubility)
             .outerjoin(PorousComponentType, 
                       PorousComponent.porous_component_type == PorousComponentType.porous_component_type_id)
+            .outerjoin(MOFProperties)
             .where(PorousComponent.porous_component_id.in_(filtered_pc_ids))
         )
-
-        results = session.exec(query).all()
         
-        data = [{
-            # Basic PC info
-            'pc_id': pc.porous_component_id,
-            'pc_name': pc.porous_component_name,
-            'pc_type': pct.porous_component_type_name if pct else None,  # Added PC type name
-            'topology': pc.topology,
-            'morphology': pc.morphology,
-            
-            # MOF Properties
-            'mof_id': mof.MOFid if mof else None,
-            'mof_key': mof.MOFkey if mof else None,
-            
-            # Pore Size
-            'pore_diameter_value': ps.pore_diameter_value if ps else None,
-            'pore_diameter_unit': ps.pore_diameter_unit if ps else None,
-            'pore_volume_value': ps.pore_volume_value if ps else None,
-            'pore_volume_unit': ps.pore_volume_unit if ps else None,
-            
-            # Particle Size
-            'particle_diameter_value': pts.particle_diameter_value if pts else None,
-            'particle_diameter_unit': pts.particle_diameter_unit if pts else None,
-            
-            # Window Diameter
-            'window_diameter_value': wd.window_diameter_value if wd else None,
-            'window_diameter_unit': wd.window_diameter_unit if wd else None,
-            
-            # Solubility
-            'solubility_value': sol.solubility_value if sol else None,
-            'solubility_unit': sol.solubility_unit if sol else None,
-            'solubility_temperature': sol.temperature_value if sol else None,
-            'solubility_temperature_unit': sol.temperature_unit if sol else None,
-            'solubility_experimental': sol.experimental if sol else None,
-            'solubility_std_dev': sol.std_dev if sol else None,
-            
-        } for pc, mof, ps, pts, wd, sol, pct in results]
+        # Execute base queries
+        pc_results = session.exec(pc_query).all()
+        
+        # Create a dictionary to store aggregated data
+        pc_data = {}
+        
+        # Process base PC data
+        for pc, pct, mof in pc_results:
+            pc_id = pc.porous_component_id
+            if pc_id not in pc_data:
+                pc_data[pc_id] = {
+                    'pc_id': pc.porous_component_id,
+                    'pc_name': pc.porous_component_name,
+                    'pc_type': pct.porous_component_type_name if pct else None,
+                    'topology': pc.topology,
+                    'morphology': pc.morphology,
+                    'mof_id': mof.MOFid if mof else None,
+                    'mof_key': mof.MOFkey if mof else None,
+                    'pore_sizes': [],
+                    'particle_sizes': [],
+                    'window_diameters': [],
+                    'solubilities': []
+                }
+        
+        # Query and add pore sizes
+        poresize_query = (
+            select(PorousComponent.porous_component_id, PoreSize)
+            .select_from(PorousComponent)
+            .join(PoreSize)
+            .where(PorousComponent.porous_component_id.in_(filtered_pc_ids))
+        )
+        for pc_id, ps in session.exec(poresize_query):
+            if pc_id in pc_data:
+                # Only add if there's actual data
+                if ps.pore_diameter_value is not None or ps.pore_volume_value is not None:
+                    pc_data[pc_id]['pore_sizes'].append({
+                        'diameter': ps.pore_diameter_value,
+                        'diameter_unit': ps.pore_diameter_unit,
+                        'volume': ps.pore_volume_value,
+                        'volume_unit': ps.pore_volume_unit
+                    })
+
+        # Query and add particle sizes
+        particlesize_query = (
+            select(PorousComponent.porous_component_id, ParticleSize)
+            .select_from(PorousComponent)
+            .join(ParticleSize)
+            .where(PorousComponent.porous_component_id.in_(filtered_pc_ids))
+        )
+        for pc_id, pts in session.exec(particlesize_query):
+            if pc_id in pc_data and pts.particle_diameter_value is not None:
+                pc_data[pc_id]['particle_sizes'].append({
+                    'diameter': pts.particle_diameter_value,
+                    'diameter_unit': pts.particle_diameter_unit
+                })
+
+        # Query and add window diameters
+        window_query = (
+            select(PorousComponent.porous_component_id, WindowDiameter)
+            .select_from(PorousComponent)
+            .join(WindowDiameter)
+            .where(PorousComponent.porous_component_id.in_(filtered_pc_ids))
+        )
+        for pc_id, wd in session.exec(window_query):
+            if pc_id in pc_data and wd.window_diameter_value is not None:
+                pc_data[pc_id]['window_diameters'].append({
+                    'diameter': wd.window_diameter_value,
+                    'diameter_unit': wd.window_diameter_unit
+                })
+
+        # Query and add solubilities
+        solubility_query = (
+            select(PorousComponent.porous_component_id, Solubility)
+            .select_from(PorousComponent)
+            .join(Solubility)
+            .where(PorousComponent.porous_component_id.in_(filtered_pc_ids))
+        )
+        for pc_id, sol in session.exec(solubility_query):
+            if pc_id in pc_data and sol.solubility_value is not None:
+                pc_data[pc_id]['solubilities'].append({
+                    'value': sol.solubility_value,
+                    'unit': sol.solubility_unit,
+                    'temperature': sol.temperature_value,
+                    'temperature_unit': sol.temperature_unit,
+                    'experimental': sol.experimental,
+                    'std_dev': sol.std_dev
+                })
+
+        # Convert to list for DataFrame
+        data = list(pc_data.values())
+        
+        # Convert nested lists to strings for CSV
+        for item in data:
+            item['pore_sizes'] = str(item['pore_sizes']) if item['pore_sizes'] else ''
+            item['particle_sizes'] = str(item['particle_sizes']) if item['particle_sizes'] else ''
+            item['window_diameters'] = str(item['window_diameters']) if item['window_diameters'] else ''
+            item['solubilities'] = str(item['solubilities']) if item['solubilities'] else ''
         
         df = pd.DataFrame(data)
         output = StringIO()
