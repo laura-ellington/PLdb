@@ -6,3 +6,6 @@ pyJWT
 bcrypt
 passlib
 pydantic[email]
+pandas
+jinja2
+python-multipart

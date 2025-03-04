@@ -272,3 +272,5 @@ class AnalyticalMethod(SQLModel, table=True):
 class PLResponse(SQLModel):
     pl: CandidatePorousLiquid
     pc: PorousComponent
+    solvent: Optional[Solvent] = None
+    pl_class: Optional[PorousLiquidClass] = None

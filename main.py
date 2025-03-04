@@ -1,18 +1,14 @@
 from fastapi import FastAPI
 import uvicorn
 from sqlmodel import SQLModel
-# from endpoints.gem_endpoints import gem_router
-# from endpoints.user_endpoints import user_router
+from fastapi.staticfiles import StaticFiles
 from endpoints.pl_endpoints import pl_router
-# from models.gem_models import *
 from models.pl_models import *
 from db.db import engine
 
-
 app = FastAPI()
 
-# app.include_router(gem_router)
-# app.include_router(user_router)
+app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(pl_router)
 
 

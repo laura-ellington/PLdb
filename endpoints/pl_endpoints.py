@@ -1,23 +1,47 @@
 from typing import List, Dict, Optional
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response, Request, Depends
+from fastapi.responses import HTMLResponse
 from sqlmodel import select, and_
 from models.pl_models import (
     CandidatePorousLiquid, PorousComponent, PLResponse,
-    PorousLiquidType, Solvent, GasUptake, Reference, CandidatePorousLiquidReference
+    PorousLiquidType, Solvent, GasUptake, Reference, 
+    CandidatePorousLiquidReference, PorousLiquidClass
 )
 from db.db import session
+import pandas as pd
+from io import StringIO
+from dependencies import get_templates
 
 pl_router = APIRouter()
 
-# Keep existing endpoint
-@pl_router.get('/pls', tags=['pl'], response_model=Dict[str, List[PLResponse]])
+@pl_router.get('/pls', tags=['pl'])
 def get_all_pls():
-    statement = select(CandidatePorousLiquid, PorousComponent).join(PorousComponent)
-    results = session.exec(statement).all()
-    formatted_pls = [{"pl": pl, "pc": pc} for pl, pc in results]
-    return {"pls": formatted_pls}
+    """Get all porous liquids with their components"""
+    query = (
+        select(
+            CandidatePorousLiquid,
+            PorousComponent,
+            Solvent,
+            PorousLiquidClass
+        )
+        .join(PorousComponent)
+        .join(Solvent)
+        .join(PorousLiquidClass)
+    )
+    try:
+        results = session.exec(query).all()
+        formatted_pls = [{
+            "pl": pl,
+            "pc": pc,
+            "solvent": solvent,
+            "pl_class": pl_class
+        } for pl, pc, solvent, pl_class in results]
+        return {"pls": formatted_pls}
+    except Exception as e:
+        print(f"Error fetching data: {e}")
+        return {"pls": []}
 
-@pl_router.get('/pls/filtered', tags=['pl'], response_model=Dict[str, List[PLResponse]])
+@pl_router.get('/pls/filtered', tags=['pl'])
 def get_filtered_pls(
     pl_type: Optional[int] = None,
     porous: Optional[bool] = None,
@@ -25,17 +49,35 @@ def get_filtered_pls(
     max_viscosity: Optional[float] = None
 ):
     """Query porous liquids with filters"""
-    query = select(CandidatePorousLiquid, PorousComponent).join(PorousComponent)
-    
-    # Apply filters
-    if pl_type is not None:
-        query = query.where(CandidatePorousLiquid.porous_liquid_type_id == pl_type)
-    if porous is not None:
-        query = query.where(CandidatePorousLiquid.porous == porous)
-    
-    results = session.exec(query).all()
-    formatted_pls = [{"pl": pl, "pc": pc} for pl, pc in results]
-    return {"pls": formatted_pls}
+    try:
+        query = (
+            select(
+                CandidatePorousLiquid,
+                PorousComponent,
+                Solvent,
+                PorousLiquidClass
+            )
+            .join(PorousComponent)
+            .join(Solvent)
+            .join(PorousLiquidClass)
+        )
+        
+        if pl_type is not None:
+            query = query.where(CandidatePorousLiquid.porous_liquid_type_id == pl_type)
+        if porous is not None:
+            query = query.where(CandidatePorousLiquid.porous == porous)
+        
+        results = session.exec(query).all()
+        formatted_pls = [{
+            "pl": pl,
+            "pc": pc,
+            "solvent": solvent,
+            "pl_class": pl_class
+        } for pl, pc, solvent, pl_class in results]
+        return {"pls": formatted_pls}
+    except Exception as e:
+        print(f"Error fetching filtered data: {e}")
+        return {"pls": []}
 
 @pl_router.get('/pls/{pl_id}', tags=['pl'], response_model=PLResponse)
 def get_pl_by_id(pl_id: int):
@@ -65,27 +107,47 @@ def get_pl_references(pl_id: int):
     results = session.exec(query).all()
     return {"references": results}
 
-# @pl_router.get('/pls/types', tags=['pl'])
-# def get_pl_types():
-#     """Get all porous liquid types"""
-#     query = select(PorousLiquidType)
-#     results = session.exec(query).all()
-#     return {"types": results}
+@pl_router.get('/pls/export', tags=['pl'])
+def export_pls_to_csv():
+    """Export all porous liquids data to CSV"""
+    query = (
+        select(
+            CandidatePorousLiquid,
+            PorousComponent,
+            Solvent,
+            PorousLiquidClass
+        )
+        .join(PorousComponent)
+        .join(Solvent)
+        .join(PorousLiquidClass)
+    )
+    results = session.exec(query).all()
+    
+    # Convert to pandas DataFrame
+    data = [{
+        'pl_id': pl.pl_id,
+        'porous_component': pc.porous_component_name,
+        'solvent': solvent.name,
+        'porous': pl.porous,
+        'class': pl_class.porous_liquid_class_name
+    } for pl, pc, solvent, pl_class in results]
+    
+    df = pd.DataFrame(data)
+    
+    # Create CSV string
+    output = StringIO()
+    df.to_csv(output, index=False)
+    
+    response = Response(content=output.getvalue(), media_type="text/csv")
+    response.headers["Content-Disposition"] = "attachment; filename=porous_liquids.csv"
+    return response
 
-# gives error 422:
-# {
-#   "detail": [
-#     {
-#       "type": "int_parsing",
-#       "loc": [
-#         "path",
-#         "pl_id"
-#       ],
-#       "msg": "Input should be a valid integer, unable to parse string as an integer",
-#       "input": "types"
-#     }
-#   ]
-# }
+@pl_router.get("/", response_class=HTMLResponse)
+async def read_root(
+    request: Request,
+    templates = Depends(get_templates)
+):
+    return templates.TemplateResponse("index.html", {"request": request})
 
 # @pl_router.get('/pls/solvents', tags=['pl'])
 # def get_solvents():
