@@ -97,8 +97,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         e.preventDefault();
         const filters = {
             pl_type: document.getElementById('pl-type').value,
+            pl_class: document.getElementById('pl-class').value,
             porous: document.getElementById('porous').value,
+            pc_type: document.getElementById('pc-type').value,
+            has_gas_uptake: document.getElementById('has-gas-uptake').value
         };
+        
+        // Remove empty filters
+        Object.keys(filters).forEach(key => {
+            if (filters[key] === '') {
+                delete filters[key];
+            }
+        });
+        
         const data = await fetchData(filters);
         updateTable(data);
         updateChart(data);
