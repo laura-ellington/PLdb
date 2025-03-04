@@ -6,7 +6,8 @@ from models.pl_models import (
     CandidatePorousLiquid, PorousComponent, Solvent, GasUptake, Reference, 
     CandidatePorousLiquidReference, PorousLiquidClass, PorousLiquidType, 
     Viscosity, Density, Gas, GasRetention, Stability, StabilityType, 
-    ThermalProperty, ThermalPropertyType, PLResponse
+    ThermalProperty, ThermalPropertyType, PLResponse, Author, AuthorReference,
+    MOFProperties, Solubility, WindowDiameter
 )
 from db.db import session
 import pandas as pd
@@ -128,21 +129,47 @@ def export_pls_to_csv(
                 Stability,
                 StabilityType,
                 ThermalProperty,
-                ThermalPropertyType
+                ThermalPropertyType,
+                MOFProperties,
+                Solubility,
+                WindowDiameter
             )
-            .join(PorousComponent)
-            .join(Solvent)
-            .join(PorousLiquidClass)
-            .join(PorousLiquidType)
-            .outerjoin(Viscosity)
-            .outerjoin(Density)
-            .outerjoin(GasUptake)
-            .outerjoin(Gas, GasUptake.gas_id == Gas.gas_id)
-            .outerjoin(GasRetention)
-            .outerjoin(Stability)
-            .outerjoin(StabilityType)
-            .outerjoin(ThermalProperty)
-            .outerjoin(ThermalPropertyType)
+            .select_from(CandidatePorousLiquid)
+            .join(PorousComponent, 
+                  CandidatePorousLiquid.porous_component_id == PorousComponent.porous_component_id)
+            .join(Solvent, 
+                  CandidatePorousLiquid.solvent_id == Solvent.solvent_id)
+            .join(PorousLiquidClass, 
+                  CandidatePorousLiquid.porous_liquid_class_id == PorousLiquidClass.porous_liquid_class_id)
+            .join(PorousLiquidType, 
+                  CandidatePorousLiquid.porous_liquid_type_id == PorousLiquidType.porous_liquid_type_id)
+            .outerjoin(Viscosity, 
+                      Viscosity.pl_id == CandidatePorousLiquid.pl_id)
+            .outerjoin(Density, 
+                      Density.pl_id == CandidatePorousLiquid.pl_id)
+            .outerjoin(GasUptake, 
+                      GasUptake.pl_id == CandidatePorousLiquid.pl_id)
+            .outerjoin(Gas, 
+                      GasUptake.gas_id == Gas.gas_id)
+            .outerjoin(GasRetention, 
+                      GasRetention.pl_id == CandidatePorousLiquid.pl_id)
+            .outerjoin(Stability, 
+                      Stability.pl_id == CandidatePorousLiquid.pl_id)
+            .outerjoin(StabilityType, 
+                      Stability.stability_type_id == StabilityType.stability_type_id)
+            .outerjoin(ThermalProperty, 
+                      ThermalProperty.pl_id == CandidatePorousLiquid.pl_id)
+            .outerjoin(ThermalPropertyType, 
+                      ThermalProperty.thermal_property_type_id == ThermalPropertyType.thermal_property_type_id)
+            .outerjoin(MOFProperties, 
+                      MOFProperties.porous_component_id == PorousComponent.porous_component_id)
+            .outerjoin(Solubility,
+                      and_(
+                          Solubility.porous_component_id == PorousComponent.porous_component_id,
+                          Solubility.solvent_id == Solvent.solvent_id   # check this line
+                      ))
+            .outerjoin(WindowDiameter,
+                      WindowDiameter.porous_component_id == PorousComponent.porous_component_id)
         )
         
         # Apply filters
@@ -179,6 +206,10 @@ def export_pls_to_csv(
             'pc_topology': pc.topology,
             'pc_morphology': pc.morphology,
             
+            # MOF Properties
+            'mof_id': mof.MOFid if mof else None,
+            'mof_key': mof.MOFkey if mof else None,
+            
             # Solvent info
             'solvent_name': s.name,
             'solvent_formula': s.formula,
@@ -210,9 +241,22 @@ def export_pls_to_csv(
             'thermal_property_type': tpt.name if tpt else None,
             'thermal_lower_bound': tp.lower_bound_value if tp else None,
             'thermal_upper_bound': tp.upper_bound_value if tp else None,
-            'thermal_unit': tp.temperature_unit if tp else None
+            'thermal_unit': tp.temperature_unit if tp else None,
             
-        } for pl, pc, s, plc, plt, v, d, gu, g, gr, s_stab, st, tp, tpt in results]
+            # Solubility properties
+            'solubility_value': sol.solubility_value if sol else None,
+            'solubility_unit': sol.solubility_unit if sol else None,
+            'solubility_temperature': sol.temperature_value if sol else None,
+            'solubility_temperature_unit': sol.temperature_unit if sol else None,
+            'solubility_experimental': sol.experimental if sol else None,
+            'solubility_std_dev': sol.std_dev if sol else None,
+            'solubility_comment': sol.comment if sol else None,
+            
+            # Window diameter properties
+            'window_diameter_value': wd.window_diameter_value if wd else None,
+            'window_diameter_unit': wd.window_diameter_unit if wd else None,
+            
+        } for pl, pc, s, plc, plt, v, d, gu, g, gr, s_stab, st, tp, tpt, mof, sol, wd in results]
         
         df = pd.DataFrame(data)
         output = StringIO()
@@ -226,6 +270,98 @@ def export_pls_to_csv(
         print(f"Error exporting data: {e}")
         return Response(
             content=f"Error generating CSV: {str(e)}",
+            media_type="text/plain",
+            status_code=500
+        )
+
+@pl_router.get('/pls/export/references', tags=['pl'])
+def export_references_to_csv(
+    pl_type: Optional[int] = None,
+    pl_class: Optional[int] = None,
+    porous: Optional[bool] = None,
+    pc_type: Optional[int] = None,
+    has_gas_uptake: Optional[bool] = None
+):
+    """Export references for filtered porous liquids"""
+    try:
+        # First get the filtered PLs
+        base_query = (
+            select(CandidatePorousLiquid.pl_id)
+            .join(PorousComponent)
+            .join(Solvent)
+            .join(PorousLiquidClass)
+        )
+        
+        # Apply the same filters as main query
+        if pl_type is not None:
+            base_query = base_query.where(CandidatePorousLiquid.porous_liquid_type_id == pl_type)
+        if pl_class is not None:
+            base_query = base_query.where(CandidatePorousLiquid.porous_liquid_class_id == pl_class)
+        if porous is not None:
+            base_query = base_query.where(CandidatePorousLiquid.porous == porous)
+        if pc_type is not None:
+            base_query = base_query.where(PorousComponent.porous_component_type == pc_type)
+        if has_gas_uptake is not None:
+            gas_uptake_subquery = (
+                select(GasUptake.pl_id)
+                .where(GasUptake.gas_uptake_value.isnot(None))
+                .distinct()
+            )
+            if has_gas_uptake:
+                base_query = base_query.where(CandidatePorousLiquid.pl_id.in_(gas_uptake_subquery))
+            else:
+                base_query = base_query.where(CandidatePorousLiquid.pl_id.notin_(gas_uptake_subquery))
+
+        filtered_pl_ids = session.exec(base_query).all()
+
+        # Get references for filtered PLs with explicit join paths
+        refs_query = (
+            select(
+                CandidatePorousLiquid,
+                Reference,
+                Author,
+                AuthorReference
+            )
+            .select_from(CandidatePorousLiquid)
+            .join(CandidatePorousLiquidReference, 
+                  CandidatePorousLiquidReference.pl_id == CandidatePorousLiquid.pl_id)
+            .join(Reference, 
+                  Reference.reference_id == CandidatePorousLiquidReference.reference_id)
+            .join(AuthorReference, 
+                  AuthorReference.reference_id == Reference.reference_id)
+            .join(Author, 
+                  Author.author_id == AuthorReference.author_id)
+            .where(CandidatePorousLiquid.pl_id.in_(filtered_pl_ids))
+        )
+
+        results = session.exec(refs_query).all()
+        
+        data = [{
+            'pl_id': pl.pl_id,
+            'doi': ref.DOI,
+            'title': ref.title,
+            'journal': ref.journal,
+            'year': ref.year,
+            'volume': ref.volume,
+            'issue': ref.issue,
+            'pages': ref.pages,
+            'author_name': author.author_name,
+            'author_position': author_ref.author_position,
+            'author_orcid': author.ORCID
+        } for pl, ref, author, author_ref in results]
+        
+        df = pd.DataFrame(data)
+        output = StringIO()
+        df.to_csv(output, index=False, encoding='utf-8-sig')
+        
+        response = Response(content=output.getvalue(), media_type="text/csv")
+        response.headers["Content-Disposition"] = "attachment; filename=porous_liquids_references.csv"
+        return response
+        
+    except Exception as e:
+        print(f"Error exporting references: {e}")
+        return Response(
+            content=f"Error generating references CSV: {str(e)}",
             media_type="text/plain",
             status_code=500
         )

@@ -47,6 +47,37 @@ async function downloadCSV() {
     window.URL.revokeObjectURL(url);
 }
 
+async function downloadReferences() {
+    // Get current filter values
+    const filters = {
+        pl_type: document.getElementById('pl-type').value,
+        pl_class: document.getElementById('pl-class').value,
+        porous: document.getElementById('porous').value,
+        pc_type: document.getElementById('pc-type').value,
+        has_gas_uptake: document.getElementById('has-gas-uptake').value
+    };
+    
+    // Remove empty filters
+    Object.keys(filters).forEach(key => {
+        if (filters[key] === '') {
+            delete filters[key];
+        }
+    });
+
+    // Add filters to export URL
+    const queryParams = new URLSearchParams(filters);
+    const response = await fetch(`/pls/export/references?${queryParams}`);
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'porous_liquids_references.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+}
+
 function updateTable(data) {
     const tbody = document.querySelector('#pl-table tbody');
     tbody.innerHTML = '';
@@ -134,4 +165,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     
     document.getElementById('download-csv').addEventListener('click', downloadCSV);
+    document.getElementById('download-references').addEventListener('click', downloadReferences);
 });
