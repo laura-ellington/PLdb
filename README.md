@@ -2,6 +2,23 @@
 
 PLdb is a locally-hosted database on porous liquids which can be interacted with via a locally-hosted webapp.
 
+## Installation and usage
+In terminal, run the following:
+
+conda create -n myenv python=3.13
+
+conda activate myenv
+
+pip install -r requirements.txt
+
+python main.py
+
+nb. this has only been tested on a Windows system in git bash terminal
+
+After running main.py, to view the webapp, visit: http://localhost:8000/
+
+nb. this has only been tested in Chrome on a Windows system
+
 ## Data sources
 The database has been populated via a GPT-4o-based data extraction workflow (see https://github.com/laura-ellington/MsciProject), from 49 manually curated papers on porous liquids published between 2021-2023.
 
