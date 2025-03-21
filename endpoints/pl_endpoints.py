@@ -218,8 +218,12 @@ def export_pls_to_csv(
             'gas_name': g.gas_name if g else None,
             'gas_uptake_value': gu.gas_uptake_value if gu else None,
             'gas_uptake_unit': gu.gas_uptake_unit if gu else None,
-            'gas_uptake_temperature': gu.temperature_value if gu else None,
-            'gas_uptake_pressure': gu.pressure_value if gu else None,
+            'gas_uptake_temperature_value': gu.temperature_value if gu else None,
+            'gas_uptake_temperature_unit': gu.temperature_unit if gu else None,
+            'gas_uptake_pressure_value': gu.pressure_value if gu else None,
+            'gas_uptake_pressure_unit': gu.pressure_unit if gu else None,
+            'gas_uptake_pl_concentration_value': gu.concentration_value if gu else None,
+            'gas_uptake_pl_concentration_unit': gu.concentration_unit if gu else None,
             
             # Retention properties
             'gas_retention_time': gr.gas_retention_time_value if gr else None,
