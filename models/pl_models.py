@@ -159,6 +159,11 @@ class GasUptake(SQLModel, table=True):
     temperature_unit: Optional[str] = None
     concentration_value: Optional[float] = None
     concentration_unit: Optional[str] = None
+    # Add standardized fields created by the unit standardization script
+    gas_uptake_value_mmolg: Optional[float] = None
+    temperature_value_K: Optional[float] = None
+    pressure_value_bar: Optional[float] = None
+    concentration_value_wt: Optional[float] = None
 
 class GasUptakeComparison(SQLModel, table=True):
     gas_uptake_comparison_id: Optional[int] = Field(primary_key=True)

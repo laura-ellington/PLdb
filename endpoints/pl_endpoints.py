@@ -85,7 +85,7 @@ def get_filtered_pls(
         if has_gas_uptake is not None:
             gas_uptake_subquery = (
                 select(GasUptake.pl_id)
-                .where(GasUptake.gas_uptake_value.isnot(None))
+                .where(GasUptake.gas_uptake_value_mmolg.isnot(None))
                 .distinct()
             )
             if has_gas_uptake:
@@ -176,7 +176,7 @@ def export_pls_to_csv(
         if has_gas_uptake is not None:
             gas_uptake_subquery = (
                 select(GasUptake.pl_id)
-                .where(GasUptake.gas_uptake_value.isnot(None))
+                .where(GasUptake.gas_uptake_value_mmolg.isnot(None))  # Updated to use standardized field
                 .distinct()
             )
             if has_gas_uptake:
@@ -216,14 +216,14 @@ def export_pls_to_csv(
             
             # Gas properties
             'gas_name': g.gas_name if g else None,
-            'gas_uptake_value': gu.gas_uptake_value if gu else None,
-            'gas_uptake_unit': gu.gas_uptake_unit if gu else None,
-            'gas_uptake_temperature_value': gu.temperature_value if gu else None,
-            'gas_uptake_temperature_unit': gu.temperature_unit if gu else None,
-            'gas_uptake_pressure_value': gu.pressure_value if gu else None,
-            'gas_uptake_pressure_unit': gu.pressure_unit if gu else None,
-            'gas_uptake_pl_concentration_value': gu.concentration_value if gu else None,
-            'gas_uptake_pl_concentration_unit': gu.concentration_unit if gu else None,
+            'gas_uptake_value_mmolg': gu.gas_uptake_value_mmolg if gu else None,
+            # 'gas_uptake_unit': gu.gas_uptake_unit if gu else None,
+            'gas_uptake_temperature_value_K': gu.temperature_value_K if gu else None,
+            # 'gas_uptake_temperature_unit': gu.temperature_unit if gu else None,
+            'gas_uptake_pressure_value_bar': gu.pressure_value_bar if gu else None,
+            # 'gas_uptake_pressure_unit': gu.pressure_unit if gu else None,
+            'gas_uptake_pl_concentration_value_wt': gu.concentration_value_wt if gu else None,
+            # 'gas_uptake_pl_concentration_unit': gu.concentration_unit if gu else None,
             
             # Retention properties
             'gas_retention_time': gr.gas_retention_time_value if gr else None,
