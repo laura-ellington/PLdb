@@ -1,3 +1,5 @@
+# This script is to enable user authentication, but this has not yet been implemented
+
 from sqlmodel import Session, select
 
 from db.db import engine

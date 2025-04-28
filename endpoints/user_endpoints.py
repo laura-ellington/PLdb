@@ -1,3 +1,5 @@
+# This script is to enable user authentication, but this has not yet been implemented
+
 from fastapi import APIRouter, HTTPException, Security, security, Depends
 from fastapi.security import HTTPAuthorizationCredentials
 from starlette.responses import JSONResponse

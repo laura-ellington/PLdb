@@ -1,3 +1,5 @@
+# This script is to enable user authentication, but this has not yet been implemented
+
 import datetime
 from typing import Optional
 

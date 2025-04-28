@@ -1,3 +1,5 @@
+# This script is for the authentication of web-app users, but this has not yet been implemented
+
 import datetime
 
 from fastapi import Security, HTTPException

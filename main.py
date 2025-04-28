@@ -11,12 +11,10 @@ app = FastAPI()
 app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(pl_router)
 
-
-def create_db_and_tables():
-    # Drop all tables
-    # SQLModel.metadata.drop_all(engine)
+# used in initial development
+# def create_db_and_tables():
     # Create all tables
-    SQLModel.metadata.create_all(engine)
+    # SQLModel.metadata.create_all(engine)
 
 
 if __name__ == '__main__':

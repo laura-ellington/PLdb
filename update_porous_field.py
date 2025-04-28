@@ -1,3 +1,6 @@
+# Since the literature data extraction method only extracted positive examples of porous liquids
+# This script was used to class all candidate porous liquid entries as porous
+
 from sqlmodel import Session, select
 from db.db import engine
 from models.pl_models import CandidatePorousLiquid
