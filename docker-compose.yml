@@ -6,6 +6,6 @@ services:
     volumes:
       - .:/usr/src/app
     environment:
-      - APP_NAME="webBO"
+      - APP_NAME="PLdb"
     ports:
       - 127.0.0.1:8050:8050
