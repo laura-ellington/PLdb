@@ -20,7 +20,7 @@ After running main.py, to view the webapp, visit: http://localhost:8000/
 nb. this has only been tested in Chrome on a Windows system
 
 ## Data sources
-The database has been populated via a semi-automated data extraction workflow from 170 papers on porous liquids published by April 2025. Code used for the data extraction workflow is available at: https://github.com/laura-ellington/MsciProject
+The database has been populated via a semi-automated data extraction workflow from 170 papers on porous liquids published by April 2025. Code used for the data extraction workflow is available at: https://github.com/laura-ellington/lit_data_extraction
 
 ## Packages
 The web framework is built on FastAPI and uses uvicorn as an ASGI web server.
