@@ -6,6 +6,6 @@ services:
     volumes:
       - .:/usr/src/app
     environment:
-      - APP_NAME="PLdb"
+      - APP_NAME="Porous Liquid Database"
     ports:
       - 127.0.0.1:8050:8050
