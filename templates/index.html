@@ -1,7 +1,17 @@
 {% extends "base.html" %}
 
 {% block content %}
+
+
 <div class="container">
+
+    <section class="code-availability">
+        <h2>Code Availability</h2>
+        <div class="code-availability">
+            <p>The porous liquid database PLdb was populated using an automated literature extraction workflow available at <a href="https://github.com/laura-ellington/lit_data_extraction">https://github.com/laura-ellington/lit_data_extraction</a>. If you use PLdb or the literature extraction workflow, please cite the paper [INSERT DOI/citation]. If you would like to get in touch or contribute to PLdb, please contact: [INSERT LE EMAIL?] </p>
+        </div>
+    </section>
+
     <section class="filters">
         <h2>Filters</h2>
         <form id="filter-form">
@@ -59,7 +69,7 @@
     </section>
 
     <section class="visualization">
-        <h2>Data Visualization</h2>
+        <h2>Data Visualisation</h2>
         <div class="chart-container">
             <canvas id="plChart"></canvas>
         </div>
@@ -88,6 +98,7 @@
         </div>
     </section>
 </div>
+
 {% endblock %}
 
 {% block head %}
