@@ -188,9 +188,38 @@ def export_pls_to_csv(
         query = _get_base_pl_info_query(pl_type, pl_class, porous, pc_type, has_gas_uptake)
         results = session.exec(query).all()
         
+        # Get DOIs for each PL
+        pl_ids = [pl.pl_id for pl, pc, s, plc, plt, mof in results]
+        
+        # Query to get all DOIs for the filtered PLs
+        dois_query = (
+            select(
+                CandidatePorousLiquidReference.pl_id,
+                Reference.DOI
+            )
+            .select_from(CandidatePorousLiquidReference)
+            .join(Reference, Reference.reference_id == CandidatePorousLiquidReference.reference_id)
+            .where(CandidatePorousLiquidReference.pl_id.in_(pl_ids))
+            .where(Reference.DOI.isnot(None))  # Only include records with DOIs
+        )
+        
+        dois_results = session.exec(dois_query).all()
+        
+        # Group DOIs by PL ID
+        pl_dois = {}
+        for pl_id, doi in dois_results:
+            if pl_id not in pl_dois:
+                pl_dois[pl_id] = []
+            if doi and doi not in pl_dois[pl_id]:  # Avoid duplicates
+                pl_dois[pl_id].append(doi)
+        
         data = []
         for pl, pc, s, plc, plt, mof in results:
-            data.append(_get_base_pl_identification_columns(pl, pc, s, plc, plt, mof))
+            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof)
+            # Add DOIs column - join multiple DOIs with semicolon separator
+            dois_list = pl_dois.get(pl.pl_id, [])
+            base_info['DOIs'] = '; '.join(dois_list) if dois_list else None
+            data.append(base_info)
         
         df = pd.DataFrame(data)
         output = StringIO()
