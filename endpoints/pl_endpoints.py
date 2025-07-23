@@ -35,7 +35,7 @@ def get_all_pls():
             PorousLiquidClass
         )
         .join(PorousComponent)
-        .join(Solvent)
+        .outerjoin(Solvent)
         .join(PorousLiquidClass)
     )
     try:
@@ -69,7 +69,7 @@ def get_filtered_pls(
                 PorousLiquidClass
             )
             .join(PorousComponent)
-            .join(Solvent)
+            .outerjoin(Solvent)
             .join(PorousLiquidClass)
         )
         
@@ -150,7 +150,7 @@ def _get_base_pl_info_query(
     if has_gas_uptake is not None:
         gas_uptake_subquery = (
             select(GasUptake.pl_id)
-            .where(GasUptake.gas_uptake_value_mmolg.isnot(None))
+            .where(GasUptake.gas_uptake_value.isnot(None))
             .distinct()
         )
         if has_gas_uptake:
