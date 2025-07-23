@@ -85,7 +85,7 @@ def get_filtered_pls(
         if has_gas_uptake is not None:
             gas_uptake_subquery = (
                 select(GasUptake.pl_id)
-                .where(GasUptake.gas_uptake_value_mmolg.isnot(None))
+                .where(GasUptake.gas_uptake_value.isnot(None))
                 .distinct()
             )
             if has_gas_uptake:
@@ -486,16 +486,13 @@ def export_gas_uptake_to_csv(
                 'gas_name': g.gas_name,
                 'gas_uptake_value': gu.gas_uptake_value,
                 'gas_uptake_unit': gu.gas_uptake_unit,
-                'gas_uptake_value_mmolg': gu.gas_uptake_value_mmolg,
                 'pressure_value': gu.pressure_value,
                 'pressure_unit': gu.pressure_unit,
-                'pressure_value_bar': gu.pressure_value_bar,
                 'temperature_value': gu.temperature_value,
                 'temperature_unit': gu.temperature_unit,
-                'temperature_value_K': gu.temperature_value_K,
                 'concentration_value': gu.concentration_value,
                 'concentration_unit': gu.concentration_unit,
-                'concentration_value_wt': gu.concentration_value_wt,
+                'experimental': gu.experimental,
                 'doi': ref.DOI
             }
             data.append({**base_info, **gas_info})
@@ -704,8 +701,7 @@ def export_thermal_properties_to_csv(
             base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof, pct)
             thermal_info = {
                 'thermal_property_type': tp_type.name,
-                'lower_bound_value': tp.lower_bound_value,
-                'upper_bound_value': tp.upper_bound_value,
+                'temperature_value': tp.temperature_value,
                 'temperature_unit': tp.temperature_unit,
                 'pressure_value': tp.pressure_value,
                 'pressure_unit': tp.pressure_unit,
