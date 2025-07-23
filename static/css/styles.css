@@ -64,6 +64,18 @@ nav a {
     border-radius: 8px;
 }
 
+.table-actions {
+    margin-bottom: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.table-actions button {
+    font-size: 0.9rem;
+    padding: 0.5rem 0.8rem;
+}
+
 table {
     width: 100%;
     border-collapse: collapse;
