@@ -120,7 +120,8 @@ def _get_base_pl_info_query(
             Solvent,
             PorousLiquidClass,
             PorousLiquidType,
-            MOFProperties
+            MOFProperties,
+            PorousComponentType
         )
         .select_from(CandidatePorousLiquid)
         .join(PorousComponent, 
@@ -133,6 +134,8 @@ def _get_base_pl_info_query(
               CandidatePorousLiquid.porous_liquid_type_id == PorousLiquidType.porous_liquid_type_id)
         .outerjoin(MOFProperties, 
                   MOFProperties.porous_component_id == PorousComponent.porous_component_id)
+        .outerjoin(PorousComponentType, 
+                  PorousComponent.porous_component_type == PorousComponentType.porous_component_type_id)
     )
     
     # Apply filters
@@ -157,7 +160,7 @@ def _get_base_pl_info_query(
     
     return query
 
-def _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof):
+def _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof, pct):
     """Helper function to get the standard PL identification columns"""
     return {
         'pl_id': pl.pl_id,
@@ -165,7 +168,7 @@ def _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof):
         'pl_type': plt.porous_liquid_type_name,
         'pl_class': plc.porous_liquid_class_name,
         'pc_name': pc.porous_component_name,
-        'pc_type': pc.porous_component_type,
+        'pc_type': pct.porous_component_type_name if pct else None,
         'pc_topology': pc.topology,
         'pc_morphology': pc.morphology,
         'mof_id': mof.MOFid if mof else None,
@@ -189,7 +192,7 @@ def export_pls_to_csv(
         results = session.exec(query).all()
         
         # Get DOIs for each PL
-        pl_ids = [pl.pl_id for pl, pc, s, plc, plt, mof in results]
+        pl_ids = [pl.pl_id for pl, pc, s, plc, plt, mof, pct in results]
         
         # Query to get all DOIs for the filtered PLs
         dois_query = (
@@ -214,8 +217,8 @@ def export_pls_to_csv(
                 pl_dois[pl_id].append(doi)
         
         data = []
-        for pl, pc, s, plc, plt, mof in results:
-            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof)
+        for pl, pc, s, plc, plt, mof, pct in results:
+            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof, pct)
             # Add DOIs column - join multiple DOIs with semicolon separator
             dois_list = pl_dois.get(pl.pl_id, [])
             base_info['DOIs'] = '; '.join(dois_list) if dois_list else None
@@ -407,10 +410,13 @@ def export_pc_data_to_csv(
                 WindowDiameter.window_diameter_unit,
                 Solubility.solubility_value,
                 Solubility.solubility_unit,
-                Solubility.temperature_value,
-                Solubility.temperature_unit,
+                Solubility.temperature_value.label('solubility_temperature_value'),
+                Solubility.temperature_unit.label('solubility_temperature_unit'),
                 Solubility.experimental.label('solubility_experimental'),
-                Solubility.std_dev.label('solubility_std_dev')
+                Solubility.std_dev.label('solubility_std_dev'),
+                Solvent.name.label('solubility_solvent_name'),
+                Solvent.formula.label('solubility_solvent_formula'),
+                Solvent.SMILES.label('solubility_solvent_smiles')
             )
             .distinct()  # Add distinct here
             .select_from(PorousComponent)
@@ -424,6 +430,8 @@ def export_pc_data_to_csv(
                       WindowDiameter.porous_component_id == PorousComponent.porous_component_id)
             .outerjoin(Solubility, 
                       Solubility.porous_component_id == PorousComponent.porous_component_id)
+            .outerjoin(Solvent, 
+                      Solubility.solvent_id == Solvent.solvent_id)
             .outerjoin(PorousComponentType, 
                       PorousComponent.porous_component_type == PorousComponentType.porous_component_type_id)
             .where(PorousComponent.porous_component_id.in_(filtered_pc_ids))
@@ -472,8 +480,8 @@ def export_gas_uptake_to_csv(
         results = session.exec(query).all()
         
         data = []
-        for pl, pc, s, plc, plt, mof, gu, g, ref in results:
-            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof)
+        for pl, pc, s, plc, plt, mof, pct, gu, g, ref in results:
+            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof, pct)
             gas_info = {
                 'gas_name': g.gas_name,
                 'gas_uptake_value': gu.gas_uptake_value,
@@ -529,8 +537,8 @@ def export_viscosity_to_csv(
         results = session.exec(query).all()
         
         data = []
-        for pl, pc, s, plc, plt, mof, v, ref in results:
-            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof)
+        for pl, pc, s, plc, plt, mof, pct, v, ref in results:
+            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof, pct)
             viscosity_info = {
                 'viscosity_value': v.viscosity_value,
                 'viscosity_unit': v.viscosity_unit,
@@ -584,8 +592,8 @@ def export_density_to_csv(
         results = session.exec(query).all()
         
         data = []
-        for pl, pc, s, plc, plt, mof, d, ref in results:
-            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof)
+        for pl, pc, s, plc, plt, mof, pct, d, ref in results:
+            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof, pct)
             density_info = {
                 'density_value': d.density_value,
                 'density_unit': d.density_unit,
@@ -638,8 +646,8 @@ def export_stability_to_csv(
         results = session.exec(query).all()
         
         data = []
-        for pl, pc, s, plc, plt, mof, stab, stab_type, ref in results:
-            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof)
+        for pl, pc, s, plc, plt, mof, pct, stab, stab_type, ref in results:
+            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof, pct)
             stability_info = {
                 'stability_type': stab_type.stability_type,
                 'stable_time_value': stab.stable_time_value,
@@ -692,8 +700,8 @@ def export_thermal_properties_to_csv(
         results = session.exec(query).all()
         
         data = []
-        for pl, pc, s, plc, plt, mof, tp, tp_type, ref in results:
-            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof)
+        for pl, pc, s, plc, plt, mof, pct, tp, tp_type, ref in results:
+            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof, pct)
             thermal_info = {
                 'thermal_property_type': tp_type.name,
                 'lower_bound_value': tp.lower_bound_value,
@@ -747,8 +755,8 @@ def export_gas_retention_to_csv(
         results = session.exec(query).all()
         
         data = []
-        for pl, pc, s, plc, plt, mof, gr, g, ref in results:
-            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof)
+        for pl, pc, s, plc, plt, mof, pct, gr, g, ref in results:
+            base_info = _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof, pct)
             retention_info = {
                 'gas_name': g.gas_name,
                 'gas_retention_time_value': gr.gas_retention_time_value,
