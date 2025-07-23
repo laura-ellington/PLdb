@@ -105,6 +105,76 @@ def get_filtered_pls(
         print(f"Error fetching filtered data: {e}")
         return {"pls": []}
 
+def _get_base_pl_info_query(
+    pl_type: Optional[int] = None,
+    pl_class: Optional[int] = None,
+    porous: Optional[bool] = None,
+    pc_type: Optional[int] = None,
+    has_gas_uptake: Optional[bool] = None
+):
+    """Helper function to build base query with filters for PL identification columns"""
+    query = (
+        select(
+            CandidatePorousLiquid,
+            PorousComponent,
+            Solvent,
+            PorousLiquidClass,
+            PorousLiquidType,
+            MOFProperties
+        )
+        .select_from(CandidatePorousLiquid)
+        .join(PorousComponent, 
+              CandidatePorousLiquid.porous_component_id == PorousComponent.porous_component_id)
+        .outerjoin(Solvent, 
+              CandidatePorousLiquid.solvent_id == Solvent.solvent_id)
+        .join(PorousLiquidClass, 
+              CandidatePorousLiquid.porous_liquid_class_id == PorousLiquidClass.porous_liquid_class_id)
+        .join(PorousLiquidType, 
+              CandidatePorousLiquid.porous_liquid_type_id == PorousLiquidType.porous_liquid_type_id)
+        .outerjoin(MOFProperties, 
+                  MOFProperties.porous_component_id == PorousComponent.porous_component_id)
+    )
+    
+    # Apply filters
+    if pl_type is not None:
+        query = query.where(CandidatePorousLiquid.porous_liquid_type_id == pl_type)
+    if pl_class is not None:
+        query = query.where(CandidatePorousLiquid.porous_liquid_class_id == pl_class)
+    if porous is not None:
+        query = query.where(CandidatePorousLiquid.porous == porous)
+    if pc_type is not None:
+        query = query.where(PorousComponent.porous_component_type == pc_type)
+    if has_gas_uptake is not None:
+        gas_uptake_subquery = (
+            select(GasUptake.pl_id)
+            .where(GasUptake.gas_uptake_value_mmolg.isnot(None))
+            .distinct()
+        )
+        if has_gas_uptake:
+            query = query.where(CandidatePorousLiquid.pl_id.in_(gas_uptake_subquery))
+        else:
+            query = query.where(CandidatePorousLiquid.pl_id.notin_(gas_uptake_subquery))
+    
+    return query
+
+def _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof):
+    """Helper function to get the standard PL identification columns"""
+    return {
+        'pl_id': pl.pl_id,
+        'porous': pl.porous,
+        'pl_type': plt.porous_liquid_type_name,
+        'pl_class': plc.porous_liquid_class_name,
+        'pc_name': pc.porous_component_name,
+        'pc_type': pc.porous_component_type,
+        'pc_topology': pc.topology,
+        'pc_morphology': pc.morphology,
+        'mof_id': mof.MOFid if mof else None,
+        'mof_key': mof.MOFkey if mof else None,
+        'solvent_name': s.name if s else None,
+        'solvent_formula': s.formula if s else None,
+        'solvent_smiles': s.SMILES if s else None,
+    }
+
 @pl_router.get('/pls/export', tags=['pl'])
 def export_pls_to_csv(
     pl_type: Optional[int] = None,
@@ -115,73 +185,12 @@ def export_pls_to_csv(
 ):
     """Export filtered porous liquids basic data to CSV"""
     try:
-        query = (
-            select(
-                CandidatePorousLiquid,
-                PorousComponent,
-                Solvent,
-                PorousLiquidClass,
-                PorousLiquidType,
-                MOFProperties
-            )
-            .select_from(CandidatePorousLiquid)
-            .join(PorousComponent, 
-                  CandidatePorousLiquid.porous_component_id == PorousComponent.porous_component_id)
-            .join(Solvent, 
-                  CandidatePorousLiquid.solvent_id == Solvent.solvent_id)
-            .join(PorousLiquidClass, 
-                  CandidatePorousLiquid.porous_liquid_class_id == PorousLiquidClass.porous_liquid_class_id)
-            .join(PorousLiquidType, 
-                  CandidatePorousLiquid.porous_liquid_type_id == PorousLiquidType.porous_liquid_type_id)
-            .outerjoin(MOFProperties, 
-                      MOFProperties.porous_component_id == PorousComponent.porous_component_id)
-        )
-        
-        # Apply filters
-        if pl_type is not None:
-            query = query.where(CandidatePorousLiquid.porous_liquid_type_id == pl_type)
-        if pl_class is not None:
-            query = query.where(CandidatePorousLiquid.porous_liquid_class_id == pl_class)
-        if porous is not None:
-            query = query.where(CandidatePorousLiquid.porous == porous)
-        if pc_type is not None:
-            query = query.where(PorousComponent.porous_component_type == pc_type)
-        if has_gas_uptake is not None:
-            gas_uptake_subquery = (
-                select(GasUptake.pl_id)
-                .where(GasUptake.gas_uptake_value_mmolg.isnot(None))
-                .distinct()
-            )
-            if has_gas_uptake:
-                query = query.where(CandidatePorousLiquid.pl_id.in_(gas_uptake_subquery))
-            else:
-                query = query.where(CandidatePorousLiquid.pl_id.notin_(gas_uptake_subquery))
-
+        query = _get_base_pl_info_query(pl_type, pl_class, porous, pc_type, has_gas_uptake)
         results = session.exec(query).all()
         
-        data = [{
-            # Basic PL info
-            'pl_id': pl.pl_id,
-            'porous': pl.porous,
-            'pl_type': plt.porous_liquid_type_name,
-            'pl_class': plc.porous_liquid_class_name,
-            
-            # Porous Component info
-            'pc_name': pc.porous_component_name,
-            'pc_type': pc.porous_component_type,
-            'pc_topology': pc.topology,
-            'pc_morphology': pc.morphology,
-            
-            # MOF Properties
-            'mof_id': mof.MOFid if mof else None,
-            'mof_key': mof.MOFkey if mof else None,
-            
-            # Solvent info
-            'solvent_name': s.name,
-            'solvent_formula': s.formula,
-            'solvent_smiles': s.SMILES,
-            
-        } for pl, pc, s, plc, plt, mof in results]
+        data = []
+        for pl, pc, s, plc, plt, mof in results:
+            data.append(_get_base_pl_identification_columns(pl, pc, s, plc, plt, mof))
         
         df = pd.DataFrame(data)
         output = StringIO()
@@ -384,76 +393,6 @@ def export_pc_data_to_csv(
             status_code=500
         )
 
-def _get_base_pl_info_query(
-    pl_type: Optional[int] = None,
-    pl_class: Optional[int] = None,
-    porous: Optional[bool] = None,
-    pc_type: Optional[int] = None,
-    has_gas_uptake: Optional[bool] = None
-):
-    """Helper function to build base query with filters for PL identification columns"""
-    query = (
-        select(
-            CandidatePorousLiquid,
-            PorousComponent,
-            Solvent,
-            PorousLiquidClass,
-            PorousLiquidType,
-            MOFProperties
-        )
-        .select_from(CandidatePorousLiquid)
-        .join(PorousComponent, 
-              CandidatePorousLiquid.porous_component_id == PorousComponent.porous_component_id)
-        .join(Solvent, 
-              CandidatePorousLiquid.solvent_id == Solvent.solvent_id)
-        .join(PorousLiquidClass, 
-              CandidatePorousLiquid.porous_liquid_class_id == PorousLiquidClass.porous_liquid_class_id)
-        .join(PorousLiquidType, 
-              CandidatePorousLiquid.porous_liquid_type_id == PorousLiquidType.porous_liquid_type_id)
-        .outerjoin(MOFProperties, 
-                  MOFProperties.porous_component_id == PorousComponent.porous_component_id)
-    )
-    
-    # Apply filters
-    if pl_type is not None:
-        query = query.where(CandidatePorousLiquid.porous_liquid_type_id == pl_type)
-    if pl_class is not None:
-        query = query.where(CandidatePorousLiquid.porous_liquid_class_id == pl_class)
-    if porous is not None:
-        query = query.where(CandidatePorousLiquid.porous == porous)
-    if pc_type is not None:
-        query = query.where(PorousComponent.porous_component_type == pc_type)
-    if has_gas_uptake is not None:
-        gas_uptake_subquery = (
-            select(GasUptake.pl_id)
-            .where(GasUptake.gas_uptake_value_mmolg.isnot(None))
-            .distinct()
-        )
-        if has_gas_uptake:
-            query = query.where(CandidatePorousLiquid.pl_id.in_(gas_uptake_subquery))
-        else:
-            query = query.where(CandidatePorousLiquid.pl_id.notin_(gas_uptake_subquery))
-    
-    return query
-
-def _get_base_pl_identification_columns(pl, pc, s, plc, plt, mof):
-    """Helper function to get the standard PL identification columns"""
-    return {
-        'pl_id': pl.pl_id,
-        'porous': pl.porous,
-        'pl_type': plt.porous_liquid_type_name,
-        'pl_class': plc.porous_liquid_class_name,
-        'pc_name': pc.porous_component_name,
-        'pc_type': pc.porous_component_type,
-        'pc_topology': pc.topology,
-        'pc_morphology': pc.morphology,
-        'mof_id': mof.MOFid if mof else None,
-        'mof_key': mof.MOFkey if mof else None,
-        'solvent_name': s.name,
-        'solvent_formula': s.formula,
-        'solvent_smiles': s.SMILES,
-    }
-
 @pl_router.get('/pls/export/gas-uptake', tags=['pl'])
 def export_gas_uptake_to_csv(
     pl_type: Optional[int] = None,
@@ -464,50 +403,14 @@ def export_gas_uptake_to_csv(
 ):
     """Export gas uptake data to CSV"""
     try:
-        # Build query with all tables we need
+        base_query = _get_base_pl_info_query(pl_type, pl_class, porous, pc_type, has_gas_uptake)
         query = (
-            select(
-                CandidatePorousLiquid,
-                PorousComponent,
-                Solvent,
-                PorousLiquidClass,
-                PorousLiquidType,
-                MOFProperties,
-                GasUptake,
-                Gas,
-                Reference
-            )
-            .select_from(CandidatePorousLiquid)
-            .join(PorousComponent, 
-                  CandidatePorousLiquid.porous_component_id == PorousComponent.porous_component_id)
-            .join(Solvent, 
-                  CandidatePorousLiquid.solvent_id == Solvent.solvent_id)
-            .join(PorousLiquidClass, 
-                  CandidatePorousLiquid.porous_liquid_class_id == PorousLiquidClass.porous_liquid_class_id)
-            .join(PorousLiquidType, 
-                  CandidatePorousLiquid.porous_liquid_type_id == PorousLiquidType.porous_liquid_type_id)
-            .outerjoin(MOFProperties, 
-                      MOFProperties.porous_component_id == PorousComponent.porous_component_id)
+            base_query
+            .add_columns(GasUptake, Gas, Reference)
             .join(GasUptake, GasUptake.pl_id == CandidatePorousLiquid.pl_id)
             .join(Gas, GasUptake.gas_id == Gas.gas_id)
             .join(Reference, GasUptake.reference_id == Reference.reference_id)
         )
-        
-        # Apply filters
-        if pl_type is not None:
-            query = query.where(CandidatePorousLiquid.porous_liquid_type_id == pl_type)
-        if pl_class is not None:
-            query = query.where(CandidatePorousLiquid.porous_liquid_class_id == pl_class)
-        if porous is not None:
-            query = query.where(CandidatePorousLiquid.porous == porous)
-        if pc_type is not None:
-            query = query.where(PorousComponent.porous_component_type == pc_type)
-        if has_gas_uptake is not None:
-            if has_gas_uptake:
-                query = query.where(GasUptake.gas_uptake_value_mmolg.isnot(None))
-            else:
-                # This filter doesn't make sense for gas uptake export, so we'll ignore it
-                pass
 
         results = session.exec(query).all()
         
@@ -558,51 +461,13 @@ def export_viscosity_to_csv(
 ):
     """Export viscosity data to CSV"""
     try:
+        base_query = _get_base_pl_info_query(pl_type, pl_class, porous, pc_type, has_gas_uptake)
         query = (
-            select(
-                CandidatePorousLiquid,
-                PorousComponent,
-                Solvent,
-                PorousLiquidClass,
-                PorousLiquidType,
-                MOFProperties,
-                Viscosity,
-                Reference
-            )
-            .select_from(CandidatePorousLiquid)
-            .join(PorousComponent, 
-                  CandidatePorousLiquid.porous_component_id == PorousComponent.porous_component_id)
-            .join(Solvent, 
-                  CandidatePorousLiquid.solvent_id == Solvent.solvent_id)
-            .join(PorousLiquidClass, 
-                  CandidatePorousLiquid.porous_liquid_class_id == PorousLiquidClass.porous_liquid_class_id)
-            .join(PorousLiquidType, 
-                  CandidatePorousLiquid.porous_liquid_type_id == PorousLiquidType.porous_liquid_type_id)
-            .outerjoin(MOFProperties, 
-                      MOFProperties.porous_component_id == PorousComponent.porous_component_id)
+            base_query
+            .add_columns(Viscosity, Reference)
             .join(Viscosity, Viscosity.pl_id == CandidatePorousLiquid.pl_id)
             .join(Reference, Viscosity.reference_id == Reference.reference_id)
         )
-        
-        # Apply filters
-        if pl_type is not None:
-            query = query.where(CandidatePorousLiquid.porous_liquid_type_id == pl_type)
-        if pl_class is not None:
-            query = query.where(CandidatePorousLiquid.porous_liquid_class_id == pl_class)
-        if porous is not None:
-            query = query.where(CandidatePorousLiquid.porous == porous)
-        if pc_type is not None:
-            query = query.where(PorousComponent.porous_component_type == pc_type)
-        if has_gas_uptake is not None:
-            gas_uptake_subquery = (
-                select(GasUptake.pl_id)
-                .where(GasUptake.gas_uptake_value_mmolg.isnot(None))
-                .distinct()
-            )
-            if has_gas_uptake:
-                query = query.where(CandidatePorousLiquid.pl_id.in_(gas_uptake_subquery))
-            else:
-                query = query.where(CandidatePorousLiquid.pl_id.notin_(gas_uptake_subquery))
 
         results = session.exec(query).all()
         
@@ -651,51 +516,13 @@ def export_density_to_csv(
 ):
     """Export density data to CSV"""
     try:
+        base_query = _get_base_pl_info_query(pl_type, pl_class, porous, pc_type, has_gas_uptake)
         query = (
-            select(
-                CandidatePorousLiquid,
-                PorousComponent,
-                Solvent,
-                PorousLiquidClass,
-                PorousLiquidType,
-                MOFProperties,
-                Density,
-                Reference
-            )
-            .select_from(CandidatePorousLiquid)
-            .join(PorousComponent, 
-                  CandidatePorousLiquid.porous_component_id == PorousComponent.porous_component_id)
-            .join(Solvent, 
-                  CandidatePorousLiquid.solvent_id == Solvent.solvent_id)
-            .join(PorousLiquidClass, 
-                  CandidatePorousLiquid.porous_liquid_class_id == PorousLiquidClass.porous_liquid_class_id)
-            .join(PorousLiquidType, 
-                  CandidatePorousLiquid.porous_liquid_type_id == PorousLiquidType.porous_liquid_type_id)
-            .outerjoin(MOFProperties, 
-                      MOFProperties.porous_component_id == PorousComponent.porous_component_id)
+            base_query
+            .add_columns(Density, Reference)
             .join(Density, Density.pl_id == CandidatePorousLiquid.pl_id)
             .join(Reference, Density.reference_id == Reference.reference_id)
         )
-        
-        # Apply filters
-        if pl_type is not None:
-            query = query.where(CandidatePorousLiquid.porous_liquid_type_id == pl_type)
-        if pl_class is not None:
-            query = query.where(CandidatePorousLiquid.porous_liquid_class_id == pl_class)
-        if porous is not None:
-            query = query.where(CandidatePorousLiquid.porous == porous)
-        if pc_type is not None:
-            query = query.where(PorousComponent.porous_component_type == pc_type)
-        if has_gas_uptake is not None:
-            gas_uptake_subquery = (
-                select(GasUptake.pl_id)
-                .where(GasUptake.gas_uptake_value_mmolg.isnot(None))
-                .distinct()
-            )
-            if has_gas_uptake:
-                query = query.where(CandidatePorousLiquid.pl_id.in_(gas_uptake_subquery))
-            else:
-                query = query.where(CandidatePorousLiquid.pl_id.notin_(gas_uptake_subquery))
 
         results = session.exec(query).all()
         
