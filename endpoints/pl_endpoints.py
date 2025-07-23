@@ -251,7 +251,7 @@ def export_references_to_csv(
         base_query = (
             select(CandidatePorousLiquid.pl_id)
             .join(PorousComponent)
-            .join(Solvent)
+            .outerjoin(Solvent)
             .join(PorousLiquidClass)
         )
         
@@ -277,41 +277,69 @@ def export_references_to_csv(
 
         filtered_pl_ids = session.exec(base_query).all()
 
-        # Get references for filtered PLs with explicit join paths
+        # Get unique references for filtered PLs
         refs_query = (
             select(
-                CandidatePorousLiquid,
-                Reference,
-                Author,
-                AuthorReference
+                CandidatePorousLiquid.pl_id,
+                Reference.reference_id,
+                Reference.DOI,
+                Reference.title,
+                Reference.journal,
+                Reference.year,
+                Reference.volume,
+                Reference.issue,
+                Reference.pages
             )
             .select_from(CandidatePorousLiquid)
             .join(CandidatePorousLiquidReference, 
                   CandidatePorousLiquidReference.pl_id == CandidatePorousLiquid.pl_id)
             .join(Reference, 
                   Reference.reference_id == CandidatePorousLiquidReference.reference_id)
-            .join(AuthorReference, 
-                  AuthorReference.reference_id == Reference.reference_id)
-            .join(Author, 
-                  Author.author_id == AuthorReference.author_id)
             .where(CandidatePorousLiquid.pl_id.in_(filtered_pl_ids))
+            .distinct()
         )
 
-        results = session.exec(refs_query).all()
+        refs_results = session.exec(refs_query).all()
         
-        data = [{
-            'pl_id': pl.pl_id,
-            'doi': ref.DOI,
-            'title': ref.title,
-            'journal': ref.journal,
-            'year': ref.year,
-            'volume': ref.volume,
-            'issue': ref.issue,
-            'pages': ref.pages,
-            'author_name': author.author_name,
-            'author_position': author_ref.author_position,
-            'author_orcid': author.ORCID
-        } for pl, ref, author, author_ref in results]
+        # Get all authors for the references
+        ref_ids = [ref_id for pl_id, ref_id, doi, title, journal, year, volume, issue, pages in refs_results]
+        
+        authors_query = (
+            select(
+                AuthorReference.reference_id,
+                Author.author_name,
+                AuthorReference.author_position
+            )
+            .select_from(AuthorReference)
+            .join(Author, Author.author_id == AuthorReference.author_id)
+            .where(AuthorReference.reference_id.in_(ref_ids))
+            .order_by(AuthorReference.reference_id, AuthorReference.author_position)
+        )
+        
+        authors_results = session.exec(authors_query).all()
+        
+        # Group authors by reference ID
+        ref_authors = {}
+        for ref_id, author_name, position in authors_results:
+            if ref_id not in ref_authors:
+                ref_authors[ref_id] = []
+            ref_authors[ref_id].append(author_name)
+        
+        # Build final data with aggregated authors
+        data = []
+        for pl_id, ref_id, doi, title, journal, year, volume, issue, pages in refs_results:
+            authors_list = ref_authors.get(ref_id, [])
+            data.append({
+                'pl_id': pl_id,
+                'doi': doi,
+                'title': title,
+                'journal': journal,
+                'year': year,
+                'volume': volume,
+                'issue': issue,
+                'pages': pages,
+                'authors': '; '.join(authors_list) if authors_list else None
+            })
         
         df = pd.DataFrame(data)
         output = StringIO()
