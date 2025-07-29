@@ -1,6 +1,6 @@
 # PLdb: An interactive Porous Liquid database
 
-PLdb is a locally-hosted database on porous liquids which can be interacted with via a locally-hosted webapp.
+PLdb is a locally-hosted database on porous liquids which can be interacted with via a locally-hosted webapp!
 
 ## Installation and usage
 In terminal, run the following:
