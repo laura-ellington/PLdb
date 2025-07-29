@@ -1,13 +1,32 @@
-from sqlmodel import Field, SQLModel, create_engine
-from typing import Optional, List
-from sqlmodel import SQLModel, Field, Relationship
-from enum import Enum
-class PLType (str, Enum):
-    TYPE_1 = "Type I"
-    TYPE_2 = "Type II"
-    TYPE_3 = "Type III"
-    TYPE_4 = "Type IV"
+# Working version 23/07/2025
+# using SQLmodel to create tables (based on SQLAlchemy, and uses SQLite)
+# then Alembic to manage migrations
+# and "db browser for SQLite" to visualise db
+# for "pl_db.db"
 
+#following guides; https://medium.com/@kasperjuunge/how-to-get-started-with-alembic-and-sqlmodel-288700002543
+# and https://sqlmodel.tiangolo.com/tutorial/create-db-and-table/#text-or-varchar
+
+# may need to add FK constraints and/or Relationships e.g. one to main pl-solubility:
+# class PorousLiquid(SQLModel, table=True):
+#     pl_id: int = Field(primary_key=True)
+#     porous_liquid_type_id: Optional[int] = Field(foreign_key="porousliquidtype.porous_liquid_type_id")
+#     porous_component_id: int = Field(foreign_key="porouscomponent.porous_component_id")
+
+#     # Relationship: One PorousLiquid has many Solubility entries
+#     solubilities: List["Solubility"] = Relationship(back_populates="porous_liquid")
+
+
+# class Solubility(SQLModel, table=True):
+#     solubility_id: int = Field(primary_key=True)
+#     pl_id: int = Field(foreign_key="candidateporousliquid.pl_id")
+
+#     # Relationship: Solubility belongs to a specific PorousLiquid
+#     porous_liquid: "PorousLiquid" = Relationship(back_populates="solubilities")
+
+from sqlmodel import Field, SQLModel, create_engine
+
+from typing import Optional
 
 # Main table for candidate porous liquids
 class CandidatePorousLiquid(SQLModel, table=True):
@@ -21,7 +40,7 @@ class CandidatePorousLiquid(SQLModel, table=True):
 # Lookup table for porous liquid types
 class PorousLiquidType(SQLModel, table=True):
     porous_liquid_type_id: int = Field(primary_key=True)
-    porous_liquid_type_name: str # Type I - Type IV
+    porous_liquid_type_name: int # Type I - Type IV
 
 class PorousLiquidClass(SQLModel, table=True):
     porous_liquid_class_id: int = Field(primary_key=True)
@@ -295,8 +314,26 @@ class AnalyticalMethod(SQLModel, table=True):
     analytical_method_id: Optional[int] = Field(primary_key=True)
     analytical_method_name: str
 
-class PLResponse(SQLModel):
-    pl: CandidatePorousLiquid
-    pc: PorousComponent
-    solvent: Optional[Solvent] = None
-    pl_class: Optional[PorousLiquidClass] = None
+# specifying the database name/location
+sqlite_file_name = "PLdb.db"
+sqlite_url = f"sqlite:///{sqlite_file_name}"
+
+# echo=True will make the engine print all the SQL statements it executes, which can help you understand what's happening.
+# but remove it in production
+engine = create_engine(sqlite_url, echo=True)
+
+# making the database creation step into a function 
+# so that we don't remake the database everytime we run a .py that imports a module from this .py file
+def create_db_and_tables():
+    SQLModel.metadata.create_all(engine) # creates the database.db file and creates the above tables in that database
+
+# if we run this script from terminal, still create the database
+if __name__ == "__main__":
+    create_db_and_tables()
+
+# note that generally we will not be using the function create_db_and_tables()
+# as it is replaced by using the following
+# first, make and save change in models python file linked in migrations>env.py e.g. porous_liquid.py
+# then in terminal:
+# alembic revision --autogenerate -m "Some  comment"
+# alembic upgrade head
