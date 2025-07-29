@@ -26,7 +26,14 @@
 
 from sqlmodel import Field, SQLModel, create_engine
 
-from typing import Optional
+from typing import Optional, List
+from sqlmodel import SQLModel, Field, Relationship
+from enum import Enum
+class PLType (str, Enum):
+    TYPE_1 = "Type I"
+    TYPE_2 = "Type II"
+    TYPE_3 = "Type III"
+    TYPE_4 = "Type IV"
 
 # Main table for candidate porous liquids
 class CandidatePorousLiquid(SQLModel, table=True):
@@ -314,26 +321,8 @@ class AnalyticalMethod(SQLModel, table=True):
     analytical_method_id: Optional[int] = Field(primary_key=True)
     analytical_method_name: str
 
-# specifying the database name/location
-sqlite_file_name = "PLdb.db"
-sqlite_url = f"sqlite:///{sqlite_file_name}"
-
-# echo=True will make the engine print all the SQL statements it executes, which can help you understand what's happening.
-# but remove it in production
-engine = create_engine(sqlite_url, echo=True)
-
-# making the database creation step into a function 
-# so that we don't remake the database everytime we run a .py that imports a module from this .py file
-def create_db_and_tables():
-    SQLModel.metadata.create_all(engine) # creates the database.db file and creates the above tables in that database
-
-# if we run this script from terminal, still create the database
-if __name__ == "__main__":
-    create_db_and_tables()
-
-# note that generally we will not be using the function create_db_and_tables()
-# as it is replaced by using the following
-# first, make and save change in models python file linked in migrations>env.py e.g. porous_liquid.py
-# then in terminal:
-# alembic revision --autogenerate -m "Some  comment"
-# alembic upgrade head
+class PLResponse(SQLModel):
+    pl: CandidatePorousLiquid
+    pc: PorousComponent
+    solvent: Optional[Solvent] = None
+    pl_class: Optional[PorousLiquidClass] = None
