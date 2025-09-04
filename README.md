@@ -27,7 +27,7 @@ The web framework is built on FastAPI and uses uvicorn as an ASGI web server.
 
 The database uses SQLModel as an Obejct Relational Mapper (ORM), and alembic for migration management.
 
-jinja2 is used for HTML templating, pandas for data manipulation, and python-multipart for form processing.
+`jinja2` is used for HTML templating, pandas for data manipulation, and python-multipart for form processing.
 
 Authentication of web-app users has not yet been implemented but would use PyJWT, bcrypt and passlib.
 
