@@ -12,10 +12,11 @@ from models.pl_models import (
 )
 from db.db import session
 import pandas as pd
+from os import getenv
 from io import StringIO
 from dependencies import get_templates
 
-pl_router = APIRouter()
+pl_router = APIRouter(prefix=f"{getenv("URL_PREFIX", "")}")
 
 @pl_router.get("/", response_class=HTMLResponse)
 async def read_root(
