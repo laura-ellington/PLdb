@@ -53,6 +53,18 @@ nav a {
     line-height: 1.5;
 }
 
+.intro h2,
+.code-availability h2,
+.license-notice h2 {
+    margin-bottom: 0.5rem;
+}
+
+.intro h2 + p,
+.code-availability h2 + p,
+.license-notice h2 + p {
+    margin-top: 0;
+}
+
 .intro a,
 .code-availability a,
 .license-notice a {
