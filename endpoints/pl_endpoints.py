@@ -8,7 +8,8 @@ from models.pl_models import (
     CandidatePorousLiquidReference, PorousLiquidClass, PorousLiquidType, 
     Viscosity, Density, Gas, GasRetention, Stability, StabilityType, 
     ThermalProperty, ThermalPropertyType, PLResponse, Author, AuthorReference,
-    MOFProperties, Solubility, WindowDiameter, PoreSize, ParticleSize, PorousComponentType
+    MOFProperties, Solubility, WindowDiameter, PoreSize, ParticleSize, PorousComponentType,
+    PorousComponentReference
 )
 from db.db import session
 import pandas as pd
@@ -96,7 +97,7 @@ def get_filtered_pls(
                 query = query.where(CandidatePorousLiquid.pl_id.notin_(gas_uptake_subquery))
         
         results = session.exec(query).all()
-        pl_dois = _get_pl_dois([pl.pl_id for pl, pc, solvent, pl_class in results])
+        pl_dois = _get_dois(CandidatePorousLiquidReference, 'pl_id', [pl.pl_id for pl, pc, solvent, pl_class in results])
         formatted_pls = [{
             "pl": pl,
             "pc": pc,
@@ -109,27 +110,28 @@ def get_filtered_pls(
         print(f"Error fetching filtered data: {e}")
         return {"pls": []}
 
-def _get_pl_dois(pl_ids):
-    """Helper function to map each PL ID to its list of unique DOIs"""
+def _get_dois(link_model, id_field, ids):
+    """Helper function to map each ID to its list of unique DOIs via a reference link table"""
+    id_column = getattr(link_model, id_field)
     dois_query = (
         select(
-            CandidatePorousLiquidReference.pl_id,
+            id_column,
             Reference.DOI
         )
-        .select_from(CandidatePorousLiquidReference)
-        .join(Reference, Reference.reference_id == CandidatePorousLiquidReference.reference_id)
-        .where(CandidatePorousLiquidReference.pl_id.in_(pl_ids))
+        .select_from(link_model)
+        .join(Reference, Reference.reference_id == link_model.reference_id)
+        .where(id_column.in_(ids))
         .where(Reference.DOI.isnot(None))  # Only include records with DOIs
     )
     
-    # Group DOIs by PL ID
-    pl_dois = {}
-    for pl_id, doi in session.exec(dois_query).all():
-        if pl_id not in pl_dois:
-            pl_dois[pl_id] = []
-        if doi and doi not in pl_dois[pl_id]:  # Avoid duplicates
-            pl_dois[pl_id].append(doi)
-    return pl_dois
+    # Group DOIs by ID
+    dois = {}
+    for id_, doi in session.exec(dois_query).all():
+        if id_ not in dois:
+            dois[id_] = []
+        if doi and doi not in dois[id_]:  # Avoid duplicates
+            dois[id_].append(doi)
+    return dois
 
 def _get_base_pl_info_query(
     pl_type: Optional[int] = None,
@@ -218,7 +220,7 @@ def export_pls_to_csv(
         results = session.exec(query).all()
         
         # Get DOIs for each PL
-        pl_dois = _get_pl_dois([pl.pl_id for pl, pc, s, plc, plt, mof, pct in results])
+        pl_dois = _get_dois(CandidatePorousLiquidReference, 'pl_id', [pl.pl_id for pl, pc, s, plc, plt, mof, pct in results])
         
         data = []
         for pl, pc, s, plc, plt, mof, pct in results:
@@ -446,6 +448,11 @@ def export_pc_data_to_csv(
         # Convert results to DataFrame and drop duplicates
         df = pd.DataFrame(results)
         df = df.drop_duplicates()
+        
+        # Add DOIs column - join multiple DOIs with semicolon separator
+        if not df.empty:
+            pc_dois = _get_dois(PorousComponentReference, 'porous_component_id', filtered_pc_ids)
+            df['DOIs'] = df['porous_component_id'].map(lambda pc_id: '; '.join(pc_dois.get(pc_id, [])) or None)
         
         output = StringIO()
         df.to_csv(output, index=False, encoding='utf-8-sig')
