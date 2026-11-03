@@ -39,7 +39,7 @@ nav a {
     padding: 2rem;
 }
 
-.filters {
+.filters form {
     background: white;
     padding: 1rem;
     border-radius: 8px;
@@ -84,7 +84,7 @@ nav a {
     margin-bottom: 2rem;
 }
 
-.data-table {
+.table-container {
     background: white;
     padding: 1rem;
     border-radius: 8px;
