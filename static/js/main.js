@@ -379,6 +379,7 @@ function updateTable(data) {
                 <td>${item.solvent?.name || 'N/A'}</td>
                 <td>${item.pl?.porous?.toString() || 'N/A'}</td>
                 <td>${item.pl_class?.porous_liquid_class_name || 'N/A'}</td>
+                <td>${item.dois?.map(doi => `<a href="https://doi.org/${doi}" target="_blank" rel="noopener">${doi}</a>`).join('<br>') || 'N/A'}</td>
             `;
             tbody.appendChild(row);
         } catch (error) {

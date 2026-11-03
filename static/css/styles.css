@@ -46,6 +46,20 @@ nav a {
     margin-bottom: 2rem;
 }
 
+.intro,
+.code-availability,
+.license-notice {
+    margin-bottom: 2rem;
+    line-height: 1.5;
+}
+
+.intro a,
+.code-availability a,
+.license-notice a {
+    color: var(--secondary-color);
+    overflow-wrap: anywhere;
+}
+
 
 .form-group {
     margin-bottom: 1rem;

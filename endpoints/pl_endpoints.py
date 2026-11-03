@@ -16,7 +16,8 @@ from os import getenv
 from io import StringIO
 from dependencies import get_templates
 
-pl_router = APIRouter(prefix=f"{getenv("URL_PREFIX", "")}")
+#pl_router = APIRouter(prefix=f"{getenv("URL_PREFIX", "")}")
+pl_router = APIRouter(prefix=getenv("URL_PREFIX", ""))
 
 @pl_router.get("/", response_class=HTMLResponse)
 async def read_root(
@@ -95,16 +96,40 @@ def get_filtered_pls(
                 query = query.where(CandidatePorousLiquid.pl_id.notin_(gas_uptake_subquery))
         
         results = session.exec(query).all()
+        pl_dois = _get_pl_dois([pl.pl_id for pl, pc, solvent, pl_class in results])
         formatted_pls = [{
             "pl": pl,
             "pc": pc,
             "solvent": solvent,
-            "pl_class": pl_class
+            "pl_class": pl_class,
+            "dois": pl_dois.get(pl.pl_id, [])
         } for pl, pc, solvent, pl_class in results]
         return {"pls": formatted_pls}
     except Exception as e:
         print(f"Error fetching filtered data: {e}")
         return {"pls": []}
+
+def _get_pl_dois(pl_ids):
+    """Helper function to map each PL ID to its list of unique DOIs"""
+    dois_query = (
+        select(
+            CandidatePorousLiquidReference.pl_id,
+            Reference.DOI
+        )
+        .select_from(CandidatePorousLiquidReference)
+        .join(Reference, Reference.reference_id == CandidatePorousLiquidReference.reference_id)
+        .where(CandidatePorousLiquidReference.pl_id.in_(pl_ids))
+        .where(Reference.DOI.isnot(None))  # Only include records with DOIs
+    )
+    
+    # Group DOIs by PL ID
+    pl_dois = {}
+    for pl_id, doi in session.exec(dois_query).all():
+        if pl_id not in pl_dois:
+            pl_dois[pl_id] = []
+        if doi and doi not in pl_dois[pl_id]:  # Avoid duplicates
+            pl_dois[pl_id].append(doi)
+    return pl_dois
 
 def _get_base_pl_info_query(
     pl_type: Optional[int] = None,
@@ -193,29 +218,7 @@ def export_pls_to_csv(
         results = session.exec(query).all()
         
         # Get DOIs for each PL
-        pl_ids = [pl.pl_id for pl, pc, s, plc, plt, mof, pct in results]
-        
-        # Query to get all DOIs for the filtered PLs
-        dois_query = (
-            select(
-                CandidatePorousLiquidReference.pl_id,
-                Reference.DOI
-            )
-            .select_from(CandidatePorousLiquidReference)
-            .join(Reference, Reference.reference_id == CandidatePorousLiquidReference.reference_id)
-            .where(CandidatePorousLiquidReference.pl_id.in_(pl_ids))
-            .where(Reference.DOI.isnot(None))  # Only include records with DOIs
-        )
-        
-        dois_results = session.exec(dois_query).all()
-        
-        # Group DOIs by PL ID
-        pl_dois = {}
-        for pl_id, doi in dois_results:
-            if pl_id not in pl_dois:
-                pl_dois[pl_id] = []
-            if doi and doi not in pl_dois[pl_id]:  # Avoid duplicates
-                pl_dois[pl_id].append(doi)
+        pl_dois = _get_pl_dois([pl.pl_id for pl, pc, s, plc, plt, mof, pct in results])
         
         data = []
         for pl, pc, s, plc, plt, mof, pct in results:
