@@ -3,21 +3,28 @@
 PLdb is a locally-hosted database on porous liquids which can be interacted with via the locally-hosted webapp in this repo, or online at: https://suprashare.rcs.ic.ac.uk/pldb/
 
 ## Installation and usage
-In terminal, run the following:
+You will need [conda](https://docs.conda.io/en/latest/miniconda.html) (Miniconda or Anaconda) and git.
 
-conda create -n myenv python=3.13
+Clone the repository and create the conda environment from `environment.yml`:
 
-conda activate myenv
+```bash
+git clone https://github.com/laura-ellington/PLdb.git
+cd PLdb
+conda env create -f environment.yml
+conda activate pldb
+```
 
-pip install -r requirements.txt
+Then start the webapp from the root of the repository:
 
+```bash
 python main.py
+```
 
-nb. this has only been tested on a Windows system in git bash terminal
+Once the server is running, open http://localhost:8000/ in your browser to use the webapp. Interactive API documentation is available at http://localhost:8000/docs. Press `Ctrl+C` in the terminal to stop the server.
 
-After running main.py, to view the webapp, visit: http://localhost:8000/
+The database (`database.db`) is included in the repository, so no further setup is needed.
 
-nb. this has only been tested in Chrome on a Windows system
+nb. this has been tested on Windows (git bash, Chrome) and macOS.
 
 ## Data sources
 The database has been populated via a semi-automated data extraction workflow from 170 papers on porous liquids published by April 2025. Code used for the data extraction workflow is available at: https://github.com/laura-ellington/LLM-text-mining
