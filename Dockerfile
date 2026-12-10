@@ -1,12 +1,13 @@
-FROM continuumio/miniconda3
-
-RUN conda update conda
-COPY environment.yml .
-RUN conda env create -f environment.yml
-
-COPY . /usr/src/app
+FROM python:3.11-slim
 
 WORKDIR /usr/src/app
 
-CMD /opt/conda/envs/pldb/bin/gunicorn main:app -b :8050
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt gunicorn==27.0.1
+
+COPY . .
+
 EXPOSE 8050
+
+# FastAPI is an ASGI app, so gunicorn must use uvicorn's worker class
+CMD ["gunicorn", "main:app", "-k", "uvicorn.workers.UvicornWorker", "-b", "0.0.0.0:8050"]
